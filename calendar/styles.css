@@ -180,6 +180,22 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .pickup-selected strong, .pickup-placeholder strong { font-size: 13px; font-weight: 500; line-height: 1.4; }
 .pickup-selected small, .pickup-placeholder small { font-size: 10px; color: var(--ink-muted); }
 .pickup-arrow { justify-self: end; font-size: 20px; }
+.pickup-block { position: relative; }
+.pickup-dropdown { margin-top: 8px; border: 1px solid var(--line); background: var(--cream); box-shadow: 0 12px 30px rgba(53,16,21,.08); }
+.dropdown-search { position: relative; padding: 16px; border-bottom: 1px solid var(--line); }
+.dropdown-search label { display: block; font-size: 10px; margin-bottom: 8px; color: var(--ink-muted); }
+.dropdown-search input { width: 100%; padding: 12px 38px 12px 12px; border: 1px solid var(--line); border-radius: 0; background: #fffdf7; color: var(--wine); font: inherit; font-size: 13px; }
+.dropdown-search input:focus { outline: 1px solid var(--wine); }
+.dropdown-close { position: absolute; top: 8px; right: 12px; border: 0; background: transparent; color: var(--wine); font-size: 24px; cursor: pointer; }
+.dropdown-results { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.dropdown-option { display: block; width: 100%; padding: 14px 16px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--wine); text-align: left; cursor: pointer; }
+.dropdown-option:last-child { border-bottom: 0; }
+.dropdown-option:hover, .dropdown-option:focus-visible, .dropdown-option[aria-selected="true"] { background: rgba(83,22,29,.055); outline-offset: -2px; }
+.dropdown-option strong { display: block; font-size: 12px; font-weight: 500; line-height: 1.6; }
+.dropdown-option small { display: block; margin-top: 4px; font-size: 10px; line-height: 1.5; color: var(--ink-muted); }
+.dropdown-message { padding: 18px 16px; margin: 0; font-size: 12px; line-height: 1.7; color: var(--ink-muted); }
+.dropdown-hint { padding: 11px 16px; margin: 0; border-top: 1px solid var(--line); font-size: 10px; line-height: 1.6; color: var(--ink-muted); }
+.dropdown-retry { margin: 0 16px 16px; padding: 10px 12px; border: 1px solid var(--line); background: transparent; color: var(--wine); cursor: pointer; }
 
 .consent { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; font-size: 10px; line-height: 1.6; color: var(--ink-muted); }
 .consents { display: flex; flex-direction: column; gap: 12px; }

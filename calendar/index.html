@@ -9,8 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfQ3ynhMCqSgqxNf6JloqU0L0xGm8i/I=" crossorigin="">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=pickup-list-1">
 </head>
 <body>
   <div id="app" v-cloak>
@@ -98,7 +97,7 @@
 
             <div class="pickup-block" :class="{ invalid: errors.pickupPoint }">
               <div class="pickup-label">Куда доставить</div>
-              <button type="button" class="pickup-button" @click="openPickupModal">
+              <button type="button" class="pickup-button" @click="openPickupModal" :aria-expanded="pickupModal" aria-controls="pickup-options">
                 <span class="pickup-pin" aria-hidden="true"></span>
                 <span v-if="selectedPoint" class="pickup-selected">
                   <strong>{{ selectedPoint.address }}</strong>
@@ -106,10 +105,29 @@
                 </span>
                 <span v-else class="pickup-placeholder">
                   <strong>Выбрать пункт Ozon</strong>
-                  <small>Найдите удобный пункт на карте или по адресу</small>
+                  <small>Поиск по городу, улице или адресу</small>
                 </span>
                 <span class="pickup-arrow">→</span>
               </button>
+              <div v-if="pickupModal" id="pickup-options" class="pickup-dropdown">
+                <div class="dropdown-search">
+                  <label for="pickup-query">Город и адрес пункта</label>
+                  <input id="pickup-query" v-model="pointQuery" type="search" placeholder="Например: Казань, Баумана" autocomplete="off" @input="queuePointSearch" @keyup.enter.prevent="searchPoints">
+                  <button type="button" class="dropdown-close" @click="closePickupModal" aria-label="Закрыть список">×</button>
+                </div>
+                <div class="dropdown-results" role="listbox" aria-label="Пункты выдачи Ozon" aria-busy="pointsLoading">
+                  <p v-if="pointsLoading" class="dropdown-message" role="status">Ищем пункты…</p>
+                  <template v-else>
+                    <button v-for="point in pickupPoints.slice(0, 10)" :key="point.id" type="button" role="option" :aria-selected="selectedPoint?.id === point.id" class="dropdown-option" @click="choosePointSuggestion(point)">
+                      <strong>{{ point.address }}</strong>
+                      <small v-if="point.schedule">{{ point.schedule }}</small>
+                    </button>
+                    <p v-if="!pickupPoints.length" class="dropdown-message">{{ pointNotice || 'Введите город и улицу — найдём нужный пункт.' }}</p>
+                    <button v-if="pointNotice" class="dropdown-retry" type="button" @click="searchPoints">Повторить поиск</button>
+                  </template>
+                </div>
+                <p v-if="pickupPoints.length && !pointsLoading" class="dropdown-hint">До 10 вариантов. Уточните адрес, чтобы найти нужный пункт.</p>
+              </div>
               <small v-if="errors.pickupPoint" class="field-error">{{ errors.pickupPoint }}</small>
             </div>
 
@@ -157,53 +175,6 @@
       </section>
     </main>
 
-    <div v-if="pickupModal" class="modal-backdrop" @click.self="closePickupModal">
-      <section class="pickup-modal" role="dialog" aria-modal="true" aria-labelledby="pickup-title">
-        <header class="modal-head">
-          <div>
-            <p class="eyebrow">Доставка по России</p>
-            <h2 id="pickup-title">Выберите пункт Ozon</h2>
-          </div>
-          <button type="button" class="modal-close" @click="closePickupModal" aria-label="Закрыть">×</button>
-        </header>
-
-        <div class="pickup-search">
-          <div class="pickup-search-field">
-            <input v-model.trim="pointQuery" type="search" placeholder="Город, улица или метро" autocomplete="off" @focus="openPointSuggestions" @blur="closePointSuggestions" @input="queuePointSearch" @keyup.enter="searchPoints">
-            <div v-if="showPointSuggestions && pickupPoints.length" class="point-suggestions" role="listbox" aria-label="Подсказки пунктов выдачи">
-              <button v-for="point in pickupPoints.slice(0, 6)" :key="`suggestion-${point.id}`" type="button" role="option" @mousedown.prevent="choosePointSuggestion(point)">
-                <strong>{{ point.address }}</strong>
-                <small>{{ point.schedule || 'Режим работы уточняется' }}</small>
-              </button>
-            </div>
-          </div>
-          <button type="button" @click="searchPoints" :disabled="pointsLoading">{{ pointsLoading ? 'Ищем…' : 'Найти' }}</button>
-        </div>
-
-        <div v-if="pointNotice" class="point-notice">{{ pointNotice }}</div>
-
-        <div class="pickup-layout">
-          <div class="points-list" aria-live="polite">
-            <button v-for="point in pickupPoints" :key="point.id" type="button" class="point-card" :class="{ active: pendingPoint?.id === point.id }" @click="focusPoint(point)">
-              <strong>{{ point.address }}</strong>
-              <span>{{ point.schedule }}</span>
-              <small>{{ point.distance }}</small>
-            </button>
-            <div v-if="!pointsLoading && !pickupPoints.length" class="points-empty">Введите город или адрес — покажем ближайшие пункты.</div>
-          </div>
-          <div id="pickup-map" class="pickup-map" aria-label="Карта пунктов выдачи Ozon"></div>
-        </div>
-
-        <footer class="modal-footer">
-          <div>
-            <span>Выбранный пункт</span>
-            <strong>{{ pendingPoint?.address || 'Пока не выбран' }}</strong>
-          </div>
-          <button type="button" @click="confirmPickup" :disabled="!pendingPoint">Выбрать этот пункт</button>
-        </footer>
-      </section>
-    </div>
-
     <footer class="site-footer">
       <div class="footer-grid">
         <div>
@@ -229,7 +200,6 @@
   </div>
 
   <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="./app.js"></script>
+  <script src="./app.js?v=pickup-list-1"></script>
 </body>
 </html>

@@ -68,14 +68,11 @@
         pointQuery: "Санкт-Петербург",
         pickupPoints: [],
         selectedPoint: null,
-        pendingPoint: null,
         pointsLoading: false,
         pointNotice: "",
-        showPointSuggestions: false,
+        pointSearchVersion: 0,
         pointSearchTimer: null,
         stockTimer: null,
-        map: null,
-        markers: [],
         success: query.get("payment") === "success",
         orderNumber: query.get("order") || window.localStorage.getItem(pendingOrderKey) || ""
       };
@@ -224,34 +221,25 @@
       },
 
       async openPickupModal() {
-        this.pickupModal = true;
-        this.pendingPoint = this.selectedPoint;
-        document.body.style.overflow = "hidden";
+        this.pickupModal = !this.pickupModal;
+        if (!this.pickupModal) return;
         await nextTick();
-        this.initMap();
+        document.getElementById("pickup-query")?.focus();
         if (!this.pickupPoints.length) await this.searchPoints();
       },
 
       closePickupModal() {
         this.pickupModal = false;
-        document.body.style.overflow = "";
       },
 
       handleEscape(event) {
         if (event.key === "Escape" && this.pickupModal) this.closePickupModal();
       },
 
-      initMap() {
-        if (this.map || typeof L === "undefined") return;
-        this.map = L.map("pickup-map", { zoomControl: true, attributionControl: true }).setView([59.9343, 30.3351], 11);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: "© OpenStreetMap"
-        }).addTo(this.map);
-        setTimeout(() => this.map?.invalidateSize(), 80);
-      },
-
       async searchPoints() {
+        const version = ++this.pointSearchVersion;
+        const term = String(this.pointQuery || "").trim();
+        if (term.length < 2) { this.pickupPoints = []; this.pointsLoading = false; return; }
         this.pointsLoading = true;
         this.pointNotice = "";
 
@@ -261,103 +249,47 @@
           if (!this.pickupPoints.length && term === "санкт-петербург") this.pickupPoints = [...DEMO_POINTS];
           this.pointNotice = "Сейчас показан демонстрационный список. После подключения ключей кабинет Ozon подставит актуальные ПВЗ.";
           this.pointsLoading = false;
-          this.showPointSuggestions = true;
-          await nextTick();
-          this.drawMarkers();
           return;
         }
 
         try {
-          const response = await fetch(`${apiBase}/api/pickup-points?q=${encodeURIComponent(this.pointQuery || "Санкт-Петербург")}`, {
-            signal: AbortSignal.timeout(8000)
+          const response = await fetch(`${apiBase}/api/pickup-points?q=${encodeURIComponent(term)}`, {
+            signal: AbortSignal.timeout(25_000)
           });
           const data = await response.json().catch(() => ({}));
+          if (version !== this.pointSearchVersion) return;
           if (!response.ok) throw new Error(data.message || "Не удалось загрузить пункты Ozon");
-          this.pickupPoints = Array.isArray(data.points) ? data.points : [];
+          this.pickupPoints = Array.isArray(data.points) ? data.points.slice(0, 10) : [];
           if (!this.pickupPoints.length) this.pointNotice = "По этому запросу ничего не найдено. Попробуйте указать улицу или район.";
         } catch (error) {
+          if (version !== this.pointSearchVersion) return;
           if (!isDemo) {
             this.pickupPoints = [];
-            this.pointNotice = "Карта Ozon временно недоступна. Попробуйте повторить поиск через минуту.";
+            this.pointNotice = "Не удалось загрузить пункты. Нажмите «Повторить поиск».";
           }
         } finally {
-          this.pointsLoading = false;
-          await nextTick();
-          this.drawMarkers();
+          if (version === this.pointSearchVersion) this.pointsLoading = false;
         }
       },
 
       queuePointSearch() {
-        this.showPointSuggestions = true;
+        ++this.pointSearchVersion;
         window.clearTimeout(this.pointSearchTimer);
+        this.pickupPoints = [];
+        this.pointNotice = "";
         if (String(this.pointQuery || "").trim().length < 2) {
           this.pickupPoints = [];
+          this.pointsLoading = false;
           return;
         }
-        this.pointSearchTimer = window.setTimeout(() => this.searchPoints(), 280);
-      },
-
-      openPointSuggestions() {
-        this.showPointSuggestions = true;
-        if (!this.pickupPoints.length) this.searchPoints();
-      },
-
-      closePointSuggestions() {
-        window.setTimeout(() => { this.showPointSuggestions = false; }, 120);
+        this.pointsLoading = true;
+        this.pointSearchTimer = window.setTimeout(() => this.searchPoints(), 320);
       },
 
       choosePointSuggestion(point) {
-        this.pendingPoint = point;
-        this.pointQuery = point.address;
-        this.showPointSuggestions = false;
-        this.focusPoint(point);
-      },
-
-      drawMarkers() {
-        if (!this.map || typeof L === "undefined") return;
-        this.markers.forEach(marker => marker.remove());
-        this.markers = [];
-        const bounds = [];
-        const icon = L.divIcon({
-          className: "",
-          html: '<div class="kivai-marker"><span></span></div>',
-          iconSize: [30, 30],
-          iconAnchor: [15, 28]
-        });
-
-        this.pickupPoints.forEach(point => {
-          const lat = Number(point.lat);
-          const lng = Number(point.lng);
-          if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-          const marker = L.marker([lat, lng], { icon }).addTo(this.map);
-          marker.bindPopup(`<strong>${this.escapeHtml(point.address)}</strong><br><small>${this.escapeHtml(point.schedule || "")}</small>`);
-          marker.on("click", () => { this.pendingPoint = point; });
-          this.markers.push(marker);
-          bounds.push([lat, lng]);
-        });
-
-        if (bounds.length === 1) this.map.setView(bounds[0], 15);
-        if (bounds.length > 1) this.map.fitBounds(bounds, { padding: [35, 35], maxZoom: 15 });
-      },
-
-      focusPoint(point) {
-        this.pendingPoint = point;
-        const lat = Number(point.lat);
-        const lng = Number(point.lng);
-        if (this.map && Number.isFinite(lat) && Number.isFinite(lng)) this.map.flyTo([lat, lng], 15, { duration: .45 });
-      },
-
-      confirmPickup() {
-        if (!this.pendingPoint) return;
-        this.selectedPoint = { ...this.pendingPoint };
+        this.selectedPoint = { ...point };
         this.clearError("pickupPoint");
         this.closePickupModal();
-      },
-
-      escapeHtml(value) {
-        const node = document.createElement("div");
-        node.textContent = String(value || "");
-        return node.innerHTML;
       }
     }
   }).mount("#app");

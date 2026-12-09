@@ -338,13 +338,13 @@ export function findPickupPoint(id) {
   return pickupPoints.find(point => String(point.id) === pointId) || null;
 }
 
-export function searchPickupPoints(query, limit = 60) {
-  const normalized = String(query || "").trim().toLocaleLowerCase("ru-RU");
+export function searchPickupPoints(query, limit = 10) {
+  const normalized = String(query || "").trim().toLocaleLowerCase("ru-RU").replace(/ё/g, "е").replace(/[,.;]/g, " ");
   if (normalized.length < 2) return [];
   const tokens = normalized.split(/\s+/).filter(Boolean);
   return pickupPoints
     .filter(point => {
-      const haystack = `${point.city || ""} ${point.address || ""}`.toLocaleLowerCase("ru-RU");
+      const haystack = `${point.city || ""} ${point.address || ""}`.toLocaleLowerCase("ru-RU").replace(/ё/g, "е");
       return tokens.every(token => haystack.includes(token));
     })
     .slice(0, limit);
