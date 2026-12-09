@@ -188,6 +188,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .consent.invalid input { border-color: #b4232f; }
 .consent a { color: var(--wine); }
 .consent-error { margin-top: -13px; }
+.legal-pending { padding: 14px 16px; border: 1px solid var(--line); color: var(--ink-muted); font-size: 10px; line-height: 1.65; }
 .submit-error, .point-notice { padding: 12px 14px; border-left: 2px solid var(--wine); background: rgba(83,22,29,.06); font-size: 11px; line-height: 1.55; }
 .pay-button {
   min-height: 58px;
@@ -278,7 +279,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .return-button { display: inline-flex; min-height: 48px; align-items: center; text-decoration: none; }
 
 .site-footer { padding: 64px clamp(22px, 4vw, 64px) 28px; border-top: 1px solid var(--line); color: var(--wine); }
-.footer-grid { width: min(1380px, 100%); margin: 0 auto 56px; display: grid; grid-template-columns: 1.3fr 1fr 1.2fr; gap: 48px; }
+.footer-grid { width: min(1380px, 100%); margin: 0 auto 56px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 48px; }
 .footer-brand { display: inline-flex; align-items: flex-end; color: var(--wine); text-decoration: none; line-height: 1; }
 .footer-info { margin: 25px 0 0; font-size: 12px; line-height: 2; }
 .site-footer h2 { margin: 0 0 22px; font-size: 10px; font-weight: 400; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-muted); }

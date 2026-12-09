@@ -4,6 +4,12 @@
   const isDemo = query.get("demo") === "1" || ["localhost", "127.0.0.1"].includes(window.location.hostname);
   const apiBase = window.KIVAI_API_BASE || (isDemo ? "http://localhost:3000" : "https://api.kivaiprod.ru");
   const paymentLink = "https://link.payform.ru/?paymentLinkId=432cf1ce-ac0c-474f-aa58-3b1f947ebdfb";
+  const legalDocuments = Object.freeze({
+    offer: String(window.KIVAI_LEGAL_URLS?.offer || ""),
+    delivery: String(window.KIVAI_LEGAL_URLS?.delivery || ""),
+    consent: String(window.KIVAI_LEGAL_URLS?.consent || ""),
+    privacy: String(window.KIVAI_LEGAL_URLS?.privacy || "")
+  });
 
   const DEMO_POINTS = [
     {
@@ -46,6 +52,7 @@
         productPrice: 2000,
         deliveryPrice: 300,
         remaining: 145,
+        legalDocuments,
         form: {
           quantity: 1,
           name: "",
@@ -82,6 +89,9 @@
       },
       soldOut() {
         return Number(this.remaining) <= 0;
+      },
+      legalDocumentsReady() {
+        return Object.values(this.legalDocuments).every(url => /^https:\/\//i.test(url));
       }
     },
 
@@ -164,6 +174,7 @@
       async submitOrder() {
         this.submitError = "";
         if (this.soldOut) return;
+        if (!this.legalDocumentsReady) return;
         if (!this.validate()) return;
 
         if (isDemo) {
