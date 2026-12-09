@@ -32,7 +32,7 @@ nav.scrolled{background:rgba(255,251,240,.95);backdrop-filter:blur(14px);box-sha
 .hero-title{font-family:'Cormorant Garamond',serif;font-size:clamp(3.2rem,8.5vw,7.5rem);font-weight:300;line-height:.92;letter-spacing:-.02em;animation:fadeUp 1s .15s ease both;}
 .hero-title em{font-style:italic;color:var(--cr);}
 .hero-sub{max-width:400px;font-size:.84rem;line-height:1.9;color:var(--mu);margin-top:2rem;animation:fadeUp 1s .3s ease both;}
-.hero-cta{display:flex;align-items:center;gap:2rem;margin-top:2.5rem;animation:fadeUp 1s .45s ease both;}
+.hero-cta{display:flex;align-items:center;gap:2rem;flex-wrap:wrap;margin-top:2.5rem;animation:fadeUp 1s .45s ease both;}
 .btn-p{display:inline-block;padding:.85rem 2rem;background:var(--cr);color:var(--cm);text-decoration:none;font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;transition:background .25s,transform .2s;}
 .btn-p:hover{background:var(--cd);transform:translateY(-2px);}
 .btn-g{display:inline-flex;align-items:center;gap:.4rem;text-decoration:none;font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--mu);transition:color .2s;}
@@ -109,7 +109,7 @@ nav.scrolled{background:rgba(255,251,240,.95);backdrop-filter:blur(14px);box-sha
 .ct-btn-o:hover{border-color:var(--cm);color:var(--cm);}
 
 footer{padding:4rem 3rem 2rem;border-top:1px solid rgba(83,22,29,.1);}
-.ft-grid{max-width:1380px;margin:0 auto 4rem;display:grid;grid-template-columns:1.3fr 1fr 1.2fr;gap:3rem;}
+.ft-grid{max-width:1380px;margin:0 auto 4rem;display:grid;grid-template-columns:1.3fr 1fr;gap:3rem;}
 .ft-logo svg{height:30px;width:auto;}
 .ft-heading{font-size:.62rem;letter-spacing:.2em;text-transform:uppercase;color:var(--mu);margin-bottom:1.4rem;}
 .ft-info{font-size:.74rem;line-height:2;color:var(--cr);margin-top:1.6rem;}
@@ -127,7 +127,9 @@ footer{padding:4rem 3rem 2rem;border-top:1px solid rgba(83,22,29,.1);}
 
 @media(max-width:768px){
   nav{padding:1.1rem 1.5rem;}
-  .nav-links{display:none;}
+  .nav-links{display:flex;gap:0;}
+  .nav-links li:not(.nav-calendar){display:none;}
+  .nav-calendar a{display:block;padding:.6rem .8rem;border:1px solid rgba(83,22,29,.25);font-size:.6rem;letter-spacing:.12em;}
   .hero{padding:0 1.5rem 3.5rem;}
   .hero-wm{display:none;}
   .section,.svc-section,.storm-section,.tg-section,.ct-section{padding:5rem 1.5rem;}
@@ -158,6 +160,7 @@ footer{padding:4rem 3rem 2rem;border-top:1px solid rgba(83,22,29,.1);}
     <li><a href="#about" data-ru="О нас" data-en="About">О нас</a></li>
     <li><a href="#services" data-ru="Услуги" data-en="Services">Услуги</a></li>
     <li><a href="#stormborn" data-ru="StormBorn" data-en="StormBorn">StormBorn</a></li>
+    <li class="nav-calendar"><a href="./calendar/" data-ru="Календарь" data-en="Calendar">Календарь</a></li>
     <li><a href="#contact" data-ru="Контакт" data-en="Contact">Контакт</a></li>
     <li><button class="lang-btn" id="langBtn" onclick="toggleLang()">EN</button></li>
   </ul>
@@ -177,6 +180,7 @@ footer{padding:4rem 3rem 2rem;border-top:1px solid rgba(83,22,29,.1);}
   <p class="hero-sub" data-ru="Мы создаём визуальные образы на стыке искусственного интеллекта и художественного видения. Ваш бренд — наш холст." data-en="We craft visuals at the intersection of artificial intelligence and artistic vision. Your brand is our canvas.">Мы создаём визуальные образы на стыке искусственного интеллекта и художественного видения. Ваш бренд — наш холст.</p>
   <div class="hero-cta">
     <a href="https://t.me/kivai_prod?direct" target="_blank" class="btn-p" data-ru="Обсудить проект" data-en="Start a project">Обсудить проект</a>
+    <a href="./calendar/" class="btn-p" data-ru="Календарь StormBorn 2027" data-en="StormBorn 2027 calendar">Календарь StormBorn 2027</a>
     <a href="#stormborn" class="btn-g" data-ru="Сериал StormBorn" data-en="StormBorn series">Сериал StormBorn</a>
   </div>
   <div class="scroll-line" aria-hidden="true"></div>
@@ -207,11 +211,10 @@ footer{padding:4rem 3rem 2rem;border-top:1px solid rgba(83,22,29,.1);}
       </div>
     </div>
     <div class="reveal logo-panel">
-      <!-- Logo reproduced in brand colours for the About panel -->
-      <svg viewBox="0 0 280 160" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <text x="8" y="138" font-family="Montserrat,sans-serif" font-weight="600" font-size="128" fill="#53161D" letter-spacing="-4">KIVAI</text>
-        <text x="196" y="84" font-family="Montserrat,sans-serif" font-weight="300" font-size="32" fill="#53161D" letter-spacing="2">prod</text>
-        <rect x="196" y="94" width="22" height="22" fill="#53161D"/>
+      <svg viewBox="0 0 300 72" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="KIVAI Production">
+        <text x="0" y="62" font-family="Montserrat,sans-serif" font-weight="600" font-size="66" fill="#53161D" letter-spacing="-2">KIVAI</text>
+        <text x="214" y="40" font-family="Montserrat,sans-serif" font-weight="300" font-size="18" fill="#53161D" letter-spacing="1.5">prod</text>
+        <rect x="214" y="48" width="13" height="13" fill="#53161D"/>
       </svg>
     </div>
   </div>
@@ -298,9 +301,9 @@ footer{padding:4rem 3rem 2rem;border-top:1px solid rgba(83,22,29,.1);}
     <div>
       <h2 class="ft-heading" data-ru="Документы" data-en="Documents">Документы</h2>
       <div class="ft-links">
-        <a href="https://pub-4c554a8e671642cfa17146bd929653d4.r2.dev/kivai%20docs/%D0%9F%D1%83%D0%B1%D0%BB%D0%B8%D1%87%D0%BD%D0%B0%D1%8F%20%D0%BE%D1%84%D0%B5%D1%80%D1%82%D0%B0.pdf" target="_blank" rel="noopener noreferrer" data-ru="Публичная оферта ↗" data-en="Public offer ↗">Публичная оферта ↗</a>
-        <a href="https://pub-4c554a8e671642cfa17146bd929653d4.r2.dev/kivai%20docs/%D0%9F%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8C%D1%81%D0%BA%D0%BE%D0%B5%20%D1%81%D0%BE%D0%B3%D0%BB%D0%B0%D1%88%D0%B5%D0%BD%D0%B8%D0%B5.pdf" target="_blank" rel="noopener noreferrer" data-ru="Пользовательское соглашение ↗" data-en="User agreement ↗">Пользовательское соглашение ↗</a>
-        <a href="https://pub-4c554a8e671642cfa17146bd929653d4.r2.dev/kivai%20docs/%D0%9F%D0%BE%D0%BB%D0%B8%D1%82%D0%B8%D0%BA%D0%B0%20%D0%BA%D0%BE%D0%BD%D1%84%D0%B8%D0%B4%D0%B5%D0%BD%D1%86%D0%B8%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D0%B8.pdf" target="_blank" rel="noopener noreferrer" data-ru="Политика конфиденциальности ↗" data-en="Privacy policy ↗">Политика конфиденциальности ↗</a>
+        <a href="https://pub-8fa2e55045004430af6f3b7ac04d394c.r2.dev/KIVAI_%D1%83%D0%BD%D0%B8%D0%B2%D0%B5%D1%80%D1%81%D0%B0%D0%BB%D1%8C%D0%BD%D0%B0%D1%8F_%D0%BF%D1%83%D0%B1%D0%BB%D0%B8%D1%87%D0%BD%D0%B0%D1%8F_%D0%BE%D1%84%D0%B5%D1%80%D1%82%D0%B0.pdf" target="_blank" rel="noopener noreferrer" data-ru="Публичная оферта ↗" data-en="Public offer ↗">Публичная оферта ↗</a>
+        <a href="https://pub-8fa2e55045004430af6f3b7ac04d394c.r2.dev/%D0%9F%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8C%D1%81%D0%BA%D0%BE%D0%B5_%D1%81%D0%BE%D0%B3%D0%BB%D0%B0%D1%88%D0%B5%D0%BD%D0%B8%D0%B5.pdf" target="_blank" rel="noopener noreferrer" data-ru="Пользовательское соглашение ↗" data-en="User agreement ↗">Пользовательское соглашение ↗</a>
+        <a href="https://pub-8fa2e55045004430af6f3b7ac04d394c.r2.dev/%D0%9F%D0%BE%D0%BB%D0%B8%D1%82%D0%B8%D0%BA%D0%B0_%D0%BA%D0%BE%D0%BD%D1%84%D0%B8%D0%B4%D0%B5%D0%BD%D1%86%D0%B8%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D0%B8.pdf" target="_blank" rel="noopener noreferrer" data-ru="Политика конфиденциальности ↗" data-en="Privacy policy ↗">Политика конфиденциальности ↗</a>
       </div>
     </div>
   </div>
