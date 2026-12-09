@@ -52,3 +52,13 @@ test("does not confirm payment without an amount", () => {
   assert.equal(reconcileProdamusCsv(csv, orders).matches.length, 0);
 });
 
+test("an old refunded payment cannot be matched to a later order from the same buyer", () => {
+  const csv = "Номер заказа;Продукт;Сумма;Почта;Статус\nPD-REFUNDED;Календарь с доставкой;2300;anna@example.ru;Оплачен";
+  const result = reconcileProdamusCsv(csv, [
+    { ...orders[0], status: "refunded", paymentId: "PD-REFUNDED" },
+    { ...orders[0], number: "KIVAI-NEW-102" }
+  ]);
+  assert.equal(result.matches.length, 0);
+  assert.equal(result.ignored.length, 1);
+});
+

@@ -140,9 +140,16 @@ export function reconcileProdamusCsv(csvText, orders) {
   const matches = [];
   const unmatched = [];
   const ignored = [];
+  const closedPayments = new Set((Array.isArray(orders) ? orders : [])
+    .filter(order => ["cancelled", "refunded"].includes(order.status) && order.paymentId)
+    .map(order => String(order.paymentId)));
   const candidates = (Array.isArray(orders) ? orders : []).filter(order => !["cancelled", "refunded"].includes(order.status));
 
   for (const details of rows) {
+    if (details.paymentId && closedPayments.has(String(details.paymentId))) {
+      ignored.push({ ...details, reason: "Возврат или отмена уже зафиксированы на сайте" });
+      continue;
+    }
     if (details.product && !CALENDAR_PRODUCT.test(details.product)) {
       ignored.push({ ...details, reason: "Другой продукт" });
       continue;

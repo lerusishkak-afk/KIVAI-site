@@ -21,7 +21,9 @@
         ...(options.headers || {})
       }
     }); } catch (error) {
-      throw new Error("Не удалось получить ответ сервера. Выбранный файл остаётся в этой вкладке. Повторите действие через минуту; если ошибка сохранится, пришлите CSV для проверки.");
+      throw new Error(path.includes("/reconcile/")
+        ? "Не удалось получить ответ сервера. Выбранный файл остаётся в этой вкладке. Повторите действие через минуту."
+        : "Не удалось получить ответ сервера. Обновите список заказов перед повторной попыткой.");
     }
     if (response.status === 413) throw new Error("Файл слишком большой. В Prodamus оставьте только оплаченные заказы календаря и выгрузите CSV ещё раз.");
     const data = await response.json().catch(() => { throw new Error("Сервер вернул некорректный ответ. Повторите действие через минуту."); });
@@ -41,6 +43,7 @@
       awaiting_review: "На сверке",
       paid: "Оплачен",
       delivery_created: "Ozon создан",
+      refunded: "Возврат зафиксирован",
       expired: "Бронь истекла",
       cancelled: "Отменён"
     })[status] || status;
@@ -65,14 +68,15 @@
 
     byId("orders-body").innerHTML = state.orders.map(order => {
       const canDeliver = order.status === "paid" && !order.ozonOrderNumber;
-      const canCancel = !["delivery_created", "cancelled"].includes(order.status);
+      const canCancel = ["pending_payment", "awaiting_review", "expired"].includes(order.status);
+      const canRefund = ["paid", "delivery_created", "ready_for_shipping", "refunded"].includes(order.status);
       return `<tr>
         <td data-label="Выбрать"><input class="delivery-select" aria-label="Выбрать заказ ${escapeHtml(order.number)}" type="checkbox" value="${escapeHtml(order.number)}" ${canDeliver ? "" : "disabled"}></td>
         <td data-label="Заказ"><strong>${escapeHtml(order.number)}</strong><span>${new Date(order.createdAt).toLocaleString("ru-RU")}</span></td>
         <td data-label="Покупатель"><strong>${escapeHtml(order.customerName)}</strong><span>${escapeHtml(order.customerEmail)}</span><span>${escapeHtml(order.customerPhone)}</span></td>
         <td data-label="ПВЗ"><strong>${escapeHtml(order.pickupPoint?.address || "")}</strong><span>${escapeHtml(order.pickupPoint?.schedule || "")}</span></td>
-        <td data-label="Статус"><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span>${order.ozonOrderNumber ? `<span>№ ${escapeHtml(order.ozonOrderNumber)}</span>` : ""}${["pending_payment", "awaiting_review", "expired"].includes(order.status) ? "<span>Сначала подтвердите оплату на шаге 1.</span>" : ""}</td>
-        <td data-label="Действия"><div class="row-actions">${canCancel ? `<button type="button" data-cancel="${escapeHtml(order.number)}">Отменить</button>` : ""}</div></td>
+        <td data-label="Статус"><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span>${order.ozonOrderNumber ? `<span>№ ${escapeHtml(order.ozonOrderNumber)}</span>` : ""}${order.refundRecordedAt ? `<span>Зафиксирован ${new Date(order.refundRecordedAt).toLocaleString("ru-RU")}. Календарь возвращён в продажу.</span>` : ""}${["pending_payment", "awaiting_review", "expired"].includes(order.status) ? "<span>Сначала подтвердите оплату на шаге 1.</span>" : ""}</td>
+        <td data-label="Действия"><div class="row-actions">${canCancel ? `<button type="button" data-cancel="${escapeHtml(order.number)}">Отменить</button>` : ""}${canRefund ? `<button type="button" data-refund="${escapeHtml(order.number)}">${order.status === "refunded" ? "Обновить учёт возврата" : "Зафиксировать возврат"}</button>` : ""}</div></td>
       </tr>`;
     }).join("");
     updateDeliveryButton();
@@ -209,6 +213,26 @@
   });
 
   byId("orders-body").addEventListener("click", async event => {
+    const refundNumber = event.target.dataset.refund;
+    if (refundNumber) {
+      const order = state.orders.find(item => item.number === refundNumber);
+      if (!order) return;
+      const message = `Зафиксировать возврат по заказу ${refundNumber}?\n\nПодтверждаю: деньги уже возвращены через Prodamus.${order.ozonOrderNumber ? " Отправление отменено в кабинете Ozon." : ""}\n\nКалендарь снова станет доступен для продажи. Эта кнопка только обновляет учёт на сайте.`;
+      if (!confirm(message)) return;
+      event.target.disabled = true;
+      try {
+        await api(`/api/admin/orders/${encodeURIComponent(refundNumber)}/refund-record`, {
+          method: "POST",
+          body: JSON.stringify({ payment_refunded: true, delivery_cancelled: Boolean(order.ozonOrderNumber) })
+        });
+        await loadOrders();
+        setNotice(byId("orders-notice"), `Возврат по заказу ${refundNumber} зафиксирован. Календарь возвращён в продажу.`, "success");
+      } catch (error) {
+        setNotice(byId("orders-notice"), error.message, "error");
+        event.target.disabled = false;
+      }
+      return;
+    }
     const orderNumber = event.target.dataset.cancel;
     if (!orderNumber || !confirm(`Отменить бронь ${orderNumber}?`)) return;
     try {

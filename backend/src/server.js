@@ -11,6 +11,7 @@ import { getOzonConnectivity } from "./ozon-connectivity.js";
 import { checkOzonClient, createOzonOrder, describeOzonError, fetchOzonPickupPoints, ozonConfigured, validateShipmentCutoff } from "./ozon.js";
 import {
   SoldOutError,
+  OrderStateError,
   cancelOrder,
   countReservedCalendars,
   createOrderRecord,
@@ -21,6 +22,7 @@ import {
   markOrderAwaitingReview,
   markOrderDeliveryCreated,
   markOrderPaid,
+  recordOrderRefund,
   pickupPointsNeedRefresh,
   replacePickupPoints,
   searchPickupPoints,
@@ -250,6 +252,18 @@ app.post("/api/admin/orders/:orderNumber/cancel", requireAdmin, async (request, 
   }
 });
 
+app.post("/api/admin/orders/:orderNumber/refund-record", requireAdmin, async (request, response, next) => {
+  try {
+    const orderNumber = String(request.params.orderNumber || "").trim();
+    if (!validOrderNumber(orderNumber)) return response.status(400).json({ message: "Неверный номер заказа." });
+    const order = await recordOrderRefund(orderNumber, request.body);
+    if (!order) return response.status(404).json({ message: "Заказ не найден." });
+    response.json({ order_number: order.number, status: order.status });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.post("/api/webhooks/prodamus", express.urlencoded({ extended: true }), async (request, response, next) => {
   try {
     if (!storageConfigured() || !prodamusWebhookConfigured()) return response.status(503).send("not configured");
@@ -286,6 +300,9 @@ app.post("/api/webhooks/prodamus", express.urlencoded({ extended: true }), async
 
 app.use((error, _request, response, _next) => {
   if (!isProduction) console.error(error);
+  if (error instanceof OrderStateError) {
+    return response.status(error.status).json({ message: error.message });
+  }
   if (error instanceof SoldOutError) {
     return response.status(409).json({ sold_out: true, remaining: 0, message: error.message });
   }

@@ -26,6 +26,14 @@ export class SoldOutError extends Error {
   }
 }
 
+export class OrderStateError extends Error {
+  constructor(message, status = 409) {
+    super(message);
+    this.name = "OrderStateError";
+    this.status = status;
+  }
+}
+
 export function storageConfigured() {
   return Boolean(
     config.storage.bucket
@@ -275,7 +283,7 @@ export async function markOrderPaid(orderNumber, paymentId = null) {
     const order = await getJson(orderKey, null);
     if (!order) return null;
 
-    if (!["paid", "delivery_created", "ready_for_shipping", "shipped"].includes(order.status)) {
+    if (!["paid", "delivery_created", "ready_for_shipping", "shipped", "cancelled", "refunded"].includes(order.status)) {
       order.status = "paid";
       order.paymentId = paymentId || order.paymentId || null;
       order.paidAt = order.paidAt || new Date().toISOString();
@@ -295,8 +303,8 @@ export async function cancelOrder(orderNumber) {
     const orderKey = `${ORDER_PREFIX}${orderNumber}.json`;
     const order = await getJson(orderKey, null);
     if (!order) return null;
-    if (["delivery_created", "ready_for_shipping", "shipped"].includes(order.status)) {
-      throw new Error("Заказ уже передан в доставку и не может быть отменён здесь.");
+    if (["paid", "delivery_created", "ready_for_shipping", "shipped", "refunded"].includes(order.status)) {
+      throw new OrderStateError("Для оплаченного заказа сначала оформите возврат денег и зафиксируйте его отдельной кнопкой.");
     }
 
     order.status = "cancelled";
@@ -311,11 +319,52 @@ export async function cancelOrder(orderNumber) {
   });
 }
 
+export async function recordOrderRefund(orderNumber, confirmations = {}) {
+  return withStockLock(async () => {
+    const orderKey = `${ORDER_PREFIX}${orderNumber}.json`;
+    const order = await getJson(orderKey, null);
+    if (!order) return null;
+    if (confirmations.payment_refunded !== true) {
+      throw new OrderStateError("Подтвердите, что деньги уже возвращены через Prodamus.", 400);
+    }
+    if (order.ozonOrderNumber && confirmations.delivery_cancelled !== true) {
+      throw new OrderStateError("Сначала отмените отправление в Ozon и подтвердите отмену.", 400);
+    }
+    if (!["paid", "delivery_created", "ready_for_shipping", "refunded"].includes(order.status)) {
+      throw new OrderStateError("Здесь можно закрыть только оплаченный заказ, ещё не отправленный покупателю.");
+    }
+    if (order.status !== "refunded") {
+      const now = new Date().toISOString();
+      order.statusBeforeRefund = order.status;
+      order.status = "refunded";
+      order.refundRecordedAt = now;
+      order.refundConfirmation = {
+        paymentRefunded: true,
+        deliveryCancelled: Boolean(order.ozonOrderNumber),
+        source: "admin_manual",
+        recordedAt: now
+      };
+      order.updatedAt = now;
+      await putJson(orderKey, order);
+    }
+
+    // Rebuild this summary even on a retry after a failed state write.
+    // Stock is derived from statuses, never incremented separately.
+    const state = await readState();
+    state.orders[orderNumber] = stateSummary(order, orderKey);
+    await writeState(state);
+    return order;
+  });
+}
+
 export async function markOrderDeliveryCreated(orderNumber, delivery, plannedCutoff = null) {
   return withStockLock(async () => {
     const orderKey = `${ORDER_PREFIX}${orderNumber}.json`;
     const order = await getJson(orderKey, null);
     if (!order) return null;
+    if (["cancelled", "refunded"].includes(order.status)) {
+      throw new OrderStateError("Заказ закрыт. Проверьте и при необходимости отмените отправление в Ozon.");
+    }
 
     order.status = "delivery_created";
     order.ozonOrderNumber = delivery.order_number;
