@@ -9,10 +9,23 @@ export const config = Object.freeze({
   env: process.env.NODE_ENV || "development",
   port: numberFromEnv("PORT", 3000),
   publicSiteUrl: process.env.PUBLIC_SITE_URL || "https://kivaiprod.ru",
-  databaseUrl: process.env.DATABASE_URL || "",
   productPrice: numberFromEnv("PRODUCT_PRICE", 2000),
   deliveryPrice: numberFromEnv("DELIVERY_PRICE", 300),
   saleLimit: numberFromEnv("SALE_LIMIT", 145),
+  reservationMinutes: numberFromEnv("RESERVATION_MINUTES", 30),
+  parcel: {
+    lengthMm: numberFromEnv("PARCEL_LENGTH_MM", 250),
+    widthMm: numberFromEnv("PARCEL_WIDTH_MM", 200),
+    heightMm: numberFromEnv("PARCEL_HEIGHT_MM", 50),
+    weightG: numberFromEnv("PARCEL_WEIGHT_G", 700)
+  },
+  storage: {
+    endpoint: process.env.S3_ENDPOINT || "https://s3.twcstorage.ru",
+    region: process.env.S3_REGION || "ru-1",
+    bucket: process.env.S3_BUCKET || "",
+    accessKeyId: process.env.S3_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID || "",
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY || ""
+  },
   ozon: {
     clientId: process.env.OZON_CLIENT_ID || "",
     clientSecret: process.env.OZON_CLIENT_SECRET || "",

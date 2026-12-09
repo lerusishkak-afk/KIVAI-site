@@ -4,10 +4,22 @@ import express from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { config, isProduction } from "./config.js";
-import { countReservedCalendars, initializeDatabase, lockCalendarStock, pool, replacePickupPoints } from "./db.js";
 import { buildPaymentUrl, prodamusConfigured, prodamusWebhookConfigured, verifyProdamusPayload } from "./prodamus.js";
 import { orderSchema } from "./validation.js";
-import { checkOzonClient, fetchOzonPickupPoints, ozonConfigured } from "./ozon.js";
+import { checkOzonClient, createOzonOrder, fetchOzonPickupPoints, ozonConfigured } from "./ozon.js";
+import {
+  SoldOutError,
+  countReservedCalendars,
+  createOrderRecord,
+  findPickupPoint,
+  getOrder,
+  initializeStorage,
+  markOrderDeliveryCreated,
+  markOrderPaid,
+  replacePickupPoints,
+  searchPickupPoints,
+  storageConfigured
+} from "./storage.js";
 
 const app = express();
 
@@ -51,24 +63,11 @@ app.post("/api/delivery/check", rateLimit({ windowMs: 10 * 60_000, limit: 20 }),
 
 app.get("/api/pickup-points", async (request, response, next) => {
   try {
-    if (!pool) return response.status(503).json({ message: "Справочник пунктов выдачи ещё не подключён." });
+    if (!storageConfigured()) return response.status(503).json({ message: "Справочник пунктов выдачи ещё не подключён." });
     const query = String(request.query.q || "").trim();
     if (query.length < 2) return response.json({ points: [] });
-
-    const result = await pool.query(`
-      SELECT id, address, schedule, latitude AS lat, longitude AS lng,
-             ts_rank(to_tsvector('russian', coalesce(city, '') || ' ' || address),
-                     plainto_tsquery('russian', $1)) AS rank
-      FROM pickup_points
-      WHERE active = TRUE
-        AND (to_tsvector('russian', coalesce(city, '') || ' ' || address) @@ plainto_tsquery('russian', $1)
-             OR address ILIKE '%' || $1 || '%')
-      ORDER BY rank DESC, address
-      LIMIT 60
-    `, [query]);
-
     response.json({
-      points: result.rows.map(point => ({ ...point, distance: "ПВЗ Ozon" }))
+      points: searchPickupPoints(query).map(point => ({ ...point, distance: "ПВЗ Ozon" }))
     });
   } catch (error) {
     next(error);
@@ -76,9 +75,8 @@ app.get("/api/pickup-points", async (request, response, next) => {
 });
 
 app.post("/api/orders", rateLimit({ windowMs: 10 * 60_000, limit: 12 }), async (request, response, next) => {
-  let client;
   try {
-    if (!pool) return response.status(503).json({ message: "База заказов ещё не подключена." });
+    if (!storageConfigured()) return response.status(503).json({ message: "База заказов ещё не подключена." });
     if (!prodamusConfigured()) return response.status(503).json({ message: "Оплата ещё не подключена." });
 
     const parsed = orderSchema.safeParse(request.body);
@@ -89,25 +87,16 @@ app.post("/api/orders", rateLimit({ windowMs: 10 * 60_000, limit: 12 }), async (
     if (!canBeDelivered) {
       return response.status(400).json({ message: "Укажите номер телефона, привязанный к аккаунту Ozon." });
     }
+
+    const savedPoint = findPickupPoint(input.pickup_point.id);
+    if (!savedPoint) {
+      return response.status(400).json({ message: "Выбранный пункт выдачи больше недоступен. Выберите другой." });
+    }
+
     const id = crypto.randomUUID();
     const number = `KIVAI-${Date.now().toString(36).toUpperCase()}-${crypto.randomInt(100, 999)}`;
     const productAmount = config.productPrice * input.quantity;
     const totalAmount = productAmount + config.deliveryPrice;
-
-    client = await pool.connect();
-    await client.query("BEGIN");
-    await lockCalendarStock(client);
-    const reserved = await countReservedCalendars(client);
-    if (reserved + input.quantity > config.saleLimit) {
-      await client.query("ROLLBACK");
-      return response.status(409).json({ sold_out: true, remaining: 0, message: "Тираж закончился. Новые заказы закрыты." });
-    }
-
-    const point = await client.query("SELECT id FROM pickup_points WHERE id = $1 AND active = TRUE", [input.pickup_point.id]);
-    if (!point.rowCount) {
-      await client.query("ROLLBACK");
-      return response.status(400).json({ message: "Выбранный пункт выдачи больше недоступен. Выберите другой." });
-    }
 
     const order = {
       id,
@@ -119,59 +108,55 @@ app.post("/api/orders", rateLimit({ windowMs: 10 * 60_000, limit: 12 }), async (
       productAmount,
       deliveryAmount: config.deliveryPrice,
       totalAmount,
-      pickupPoint: input.pickup_point
+      pickupPoint: {
+        id: savedPoint.id,
+        address: savedPoint.address,
+        schedule: savedPoint.schedule || "",
+        lat: savedPoint.lat,
+        lng: savedPoint.lng,
+        shipmentMethodIds: savedPoint.shipmentMethodIds || []
+      },
+      termsAcceptedAt: new Date().toISOString(),
+      dataConsentAt: new Date().toISOString()
     };
     const paymentUrl = buildPaymentUrl(order);
-
-    await client.query(`
-      INSERT INTO orders (
-        id, number, customer_name, customer_phone, customer_email, quantity,
-        product_amount, delivery_amount, total_amount, pickup_point_id, pickup_point_snapshot,
-        legal_revision, terms_accepted_at, data_consent_at
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW(),NOW())
-    `, [id, number, order.customerName, order.customerPhone, order.customerEmail, order.quantity,
-      productAmount, config.deliveryPrice, totalAmount, input.pickup_point.id,
-      JSON.stringify(input.pickup_point), "2026-12-09"]);
-    await client.query("COMMIT");
-
-    response.status(201).json({ order_number: number, payment_url: paymentUrl });
+    const saved = await createOrderRecord(order);
+    response.status(201).json({
+      order_number: number,
+      payment_url: paymentUrl,
+      remaining: saved.remaining
+    });
   } catch (error) {
-    if (client) await client.query("ROLLBACK").catch(() => {});
     next(error);
-  } finally {
-    client?.release();
   }
 });
 
 app.post("/api/webhooks/prodamus", express.urlencoded({ extended: true }), async (request, response, next) => {
   try {
-    if (!pool || !prodamusWebhookConfigured()) return response.status(503).send("not configured");
+    if (!storageConfigured() || !prodamusWebhookConfigured()) return response.status(503).send("not configured");
     const signature = request.get("Sign");
     if (!verifyProdamusPayload(request.body, signature)) return response.status(400).send("invalid signature");
 
     const orderNumber = String(request.body?.order_id || "").trim();
     if (!orderNumber) return response.status(400).send("order_id is required");
 
-    const result = await pool.query(
-      "SELECT id, status, total_amount FROM orders WHERE number = $1 FOR UPDATE",
-      [orderNumber]
-    );
-    if (!result.rowCount) return response.status(404).send("order not found");
-    const order = result.rows[0];
+    const order = await getOrder(orderNumber);
+    if (!order) return response.status(404).send("order not found");
 
     const rawAmount = request.body?.order_sum ?? request.body?.sum ?? request.body?.payment_sum;
-    if (rawAmount !== undefined && Number(rawAmount) !== Number(order.total_amount)) {
+    if (rawAmount !== undefined && Number(rawAmount) !== Number(order.totalAmount)) {
       return response.status(400).send("payment amount mismatch");
     }
 
+    let paidOrder = order;
     if (order.status === "pending_payment") {
       const paymentId = request.body?.payment_id ?? request.body?.paymentId ?? null;
-      await pool.query(`
-        UPDATE orders
-        SET status = 'paid', prodamus_payment_id = COALESCE($2, prodamus_payment_id),
-            paid_at = COALESCE(paid_at, NOW()), updated_at = NOW()
-        WHERE id = $1
-      `, [order.id, paymentId ? String(paymentId) : null]);
+      paidOrder = await markOrderPaid(orderNumber, paymentId ? String(paymentId) : null);
+    }
+
+    if (paidOrder && !paidOrder.ozonOrderNumber) {
+      const delivery = await createOzonOrder(paidOrder);
+      await markOrderDeliveryCreated(orderNumber, delivery);
     }
 
     response.status(200).send("success");
@@ -182,11 +167,14 @@ app.post("/api/webhooks/prodamus", express.urlencoded({ extended: true }), async
 
 app.use((error, _request, response, _next) => {
   if (!isProduction) console.error(error);
+  if (error instanceof SoldOutError) {
+    return response.status(409).json({ sold_out: true, remaining: 0, message: error.message });
+  }
   response.status(500).json({ message: "Внутренняя ошибка. Попробуйте ещё раз позже." });
 });
 
 async function syncPickupPoints() {
-  if (!pool || !ozonConfigured()) return;
+  if (!storageConfigured() || !ozonConfigured()) return;
   try {
     const points = await fetchOzonPickupPoints();
     const count = await replacePickupPoints(points);
@@ -196,7 +184,7 @@ async function syncPickupPoints() {
   }
 }
 
-initializeDatabase()
+initializeStorage()
   .then(() => {
     app.listen(config.port, () => console.log(`KIVAI calendar API listening on ${config.port}`));
     void syncPickupPoints();

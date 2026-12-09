@@ -44,17 +44,41 @@ export async function getOzonToken() {
   return tokenCache.value;
 }
 
-export async function callOzon(path, body) {
+function parseSetCookie(value) {
+  return String(value || "").split(",").map(item => item.split(";")[0].trim()).filter(Boolean).join("; ");
+}
+
+export async function callOzon(path, body, extraHeaders = {}) {
   const token = await getOzonToken();
-  const response = await fetch(`${config.ozon.apiUrl}${path}`, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${token}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(20_000)
-  });
+  const originalUrl = new URL(path, config.ozon.apiUrl);
+  const payload = JSON.stringify(body);
+  let url = originalUrl;
+  let cookie = "";
+  let response;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+        ...(cookie ? { Cookie: cookie } : {}),
+        ...extraHeaders
+      },
+      body: payload,
+      redirect: "manual",
+      signal: AbortSignal.timeout(20_000)
+    });
+
+    if (![302, 307, 308].includes(response.status)) break;
+    const location = response.headers.get("location");
+    if (!location) break;
+    const nextUrl = new URL(location, url);
+    if (nextUrl.origin !== originalUrl.origin) throw new Error("Ozon returned an unsafe redirect");
+    cookie = parseSetCookie(response.headers.get("set-cookie")) || cookie;
+    url = nextUrl;
+  }
+
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(`Ozon API ${path} failed (${response.status})`);
   return data;
@@ -153,10 +177,129 @@ export function extractOzonPickupPoints(payload) {
   }).filter(Boolean);
 }
 
+function chunk(items, size) {
+  const chunks = [];
+  for (let offset = 0; offset < items.length; offset += size) chunks.push(items.slice(offset, offset + size));
+  return chunks;
+}
+
+function formatSchedule(schedule) {
+  if (!Array.isArray(schedule) || !schedule.length) return "";
+  const today = new Date().toISOString().slice(0, 10);
+  const day = schedule.find(item => item?.date === today) || schedule.find(item => item?.periods?.length);
+  if (!day?.periods?.length) return "Сегодня выходной";
+  const periods = day.periods
+    .map(period => `${String(period.from_local || "").slice(0, 5)}–${String(period.to_local || "").slice(0, 5)}`)
+    .filter(period => !period.startsWith("–"));
+  return periods.length ? `Сегодня ${periods.join(", ")}` : "";
+}
+
 export async function fetchOzonPickupPoints() {
-  const payload = await callOzon("/v1/delivery/point/list", {});
-  const points = extractOzonPickupPoints(payload);
-  if (!points.length) throw new Error("Ozon pickup-point list returned no usable points");
+  const listed = [];
+  let cursor = null;
+
+  do {
+    const payload = await callOzon("/v1/delivery-point/list", {
+      pagination: { cursor, limit: 1000 }
+    });
+    listed.push(...(Array.isArray(payload.delivery_points) ? payload.delivery_points : []));
+    cursor = payload.next_cursor || null;
+  } while (cursor);
+
+  if (!listed.length) throw new Error("Ozon pickup-point list returned no points");
+  const shipmentMethods = new Map(listed.map(item => [
+    String(item.delivery_point_id),
+    Array.isArray(item.shipment_method_ids) ? item.shipment_method_ids.map(Number).filter(Number.isFinite) : []
+  ]));
+  const batches = chunk(listed.map(item => Number(item.delivery_point_id)).filter(Number.isFinite), 1000);
+  const details = [];
+
+  for (let offset = 0; offset < batches.length; offset += 4) {
+    const group = batches.slice(offset, offset + 4);
+    const payloads = await Promise.all(group.map(deliveryPointIds => callOzon("/v1/delivery-point/info", {
+      delivery_point_ids: deliveryPointIds
+    })));
+    for (const payload of payloads) {
+      details.push(...(Array.isArray(payload.delivery_points) ? payload.delivery_points : []));
+    }
+  }
+
+  const points = details.map(point => {
+    const id = String(point.delivery_point_id ?? "");
+    const lat = Number(point.coordinates?.latitude);
+    const lng = Number(point.coordinates?.longitude);
+    const address = String(point.full_address || "").trim();
+    if (!id || !point.is_active || !address || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    return {
+      id,
+      address,
+      city: "",
+      schedule: formatSchedule(point.schedule),
+      lat,
+      lng,
+      type: point.type || "pvz",
+      shipmentMethodIds: shipmentMethods.get(id) || [],
+      restrictions: point.restrictions || null
+    };
+  }).filter(point => point && point.shipmentMethodIds.length);
+
+  if (!points.length) throw new Error("Ozon pickup-point info returned no usable points");
   return points;
+}
+
+function orderPosting(order) {
+  const shipmentMethodId = Number(order.pickupPoint?.shipmentMethodIds?.[0]);
+  if (!Number.isFinite(shipmentMethodId)) throw new Error("Ozon shipment method is missing for pickup point");
+  return {
+    request_id: 1,
+    shipment_method_id: shipmentMethodId,
+    dimensions: {
+      length_mm: config.parcel.lengthMm,
+      width_mm: config.parcel.widthMm,
+      height_mm: config.parcel.heightMm,
+      weight_g: config.parcel.weightG
+    },
+    declared_value: {
+      amount: String(order.productAmount),
+      currency_code: "RUB"
+    }
+  };
+}
+
+export async function checkoutOzonOrder(order) {
+  const posting = orderPosting(order);
+  const payload = await callOzon("/v1/order/checkout", {
+    delivery: { delivery_point: { delivery_point_id: Number(order.pickupPoint.id) } },
+    postings: [posting],
+    recipient: { phone_number: normalizeOzonPhone(order.customerPhone) }
+  });
+  const result = Array.isArray(payload.results) ? payload.results.find(item => Number(item.request_id) === 1) : null;
+  if (!result?.posting || result.error) {
+    throw new Error(`Ozon checkout failed${result?.error?.message ? `: ${result.error.message}` : ""}`);
+  }
+  return { posting, checkout: result.posting };
+}
+
+export async function createOzonOrder(order) {
+  const { posting, checkout } = await checkoutOzonOrder(order);
+  const payload = await callOzon("/v1/order/create", {
+    delivery: { delivery_point: { delivery_point_id: Number(order.pickupPoint.id) } },
+    order_external_id: order.number,
+    postings: [{
+      ...posting,
+      cutoff_at: checkout.cutoff_at || undefined,
+      posting_external_id: order.number,
+      description: "Настольный календарь StormBorn 2027"
+    }],
+    recipient: {
+      full_name: order.customerName,
+      phone_number: normalizeOzonPhone(order.customerPhone)
+    }
+  }, { "Idempotency-Key": order.id });
+
+  if (!payload.order_number || !Array.isArray(payload.postings) || !payload.postings.length) {
+    throw new Error("Ozon order creation returned an unexpected response");
+  }
+  return payload;
 }
 
