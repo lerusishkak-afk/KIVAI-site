@@ -25,7 +25,7 @@
     <main v-if="!success" class="checkout-shell">
       <section class="product-column" aria-labelledby="product-title">
         <div class="edition-line">
-          <span>Лимитированный тираж</span>
+          <span>Авторский календарь StormBorn</span>
           <span>2027</span>
         </div>
 
@@ -44,13 +44,13 @@
         </figure>
 
         <div class="product-intro">
-          <p class="eyebrow">Первый печатный выпуск KIVAI</p>
-          <h1 id="product-title">Календарь,<br><em>который остаётся</em></h1>
-          <p class="product-copy">Двенадцать авторских AI-историй в камерном формате A5. Плотная бумага, настольная подставка и ограниченный тираж — без допечатки.</p>
+          <p class="eyebrow">Коллекционный выпуск KIVAI · 2027</p>
+          <h1 id="product-title">Год внутри<br><em>StormBorn</em></h1>
+          <p class="product-copy">Двенадцать месяцев — двенадцать визуальных глав из мира StormBorn. Настольный календарь задуман как печатное продолжение проекта KIVAI и самостоятельная вещь для вашей коллекции.</p>
           <dl class="specs">
             <div><dt>Формат</dt><dd>A5, настольный</dd></div>
-            <div><dt>Тираж</dt><dd>142 экземпляра</dd></div>
-            <div><dt>Доставка</dt><dd>ПВЗ Ozon по России</dd></div>
+            <div><dt>Выпуск</dt><dd>142 экземпляра</dd></div>
+            <div><dt>Получение</dt><dd>ПВЗ Ozon по России</dd></div>
           </dl>
         </div>
       </section>
@@ -59,10 +59,10 @@
         <div class="order-card">
           <div class="order-head">
             <div>
-              <p class="eyebrow">Платный предзаказ</p>
-              <h2 id="order-title">Оформление</h2>
+              <p class="eyebrow">Предзаказ открыт</p>
+              <h2 id="order-title">Ваш экземпляр</h2>
             </div>
-            <span class="stock-badge">Осталось {{ remaining }}</span>
+            <span class="stock-badge">Доступно к заказу: {{ remaining }}</span>
           </div>
 
           <div class="price-row">
@@ -73,7 +73,7 @@
           <form class="order-form" @submit.prevent="submitOrder" novalidate>
             <div class="field-row">
               <label class="field quantity-field">
-                <span>Количество</span>
+                <span>Количество экземпляров</span>
                 <div class="stepper">
                   <button type="button" @click="changeQuantity(-1)" :disabled="form.quantity <= 1" aria-label="Уменьшить количество">−</button>
                   <output>{{ form.quantity }}</output>
@@ -106,7 +106,7 @@
             </div>
 
             <div class="pickup-block" :class="{ invalid: errors.pickupPoint }">
-              <div class="pickup-label">Пункт выдачи Ozon</div>
+              <div class="pickup-label">Куда доставить</div>
               <button type="button" class="pickup-button" @click="openPickupModal">
                 <span class="pickup-pin" aria-hidden="true"></span>
                 <span v-if="selectedPoint" class="pickup-selected">
@@ -114,8 +114,8 @@
                   <small>{{ selectedPoint.schedule || 'Режим работы уточняется' }}</small>
                 </span>
                 <span v-else class="pickup-placeholder">
-                  <strong>Выбрать на карте</strong>
-                  <small>Покажем доступные пункты рядом</small>
+                  <strong>Выбрать пункт Ozon</strong>
+                  <small>Найдём доступные пункты в вашем городе</small>
                 </span>
                 <span class="pickup-arrow">→</span>
               </button>
@@ -131,10 +131,10 @@
             <div v-if="submitError" class="submit-error" role="alert">{{ submitError }}</div>
 
             <button class="pay-button" type="submit" :disabled="submitting">
-              <span>{{ submitting ? 'Создаём заказ…' : 'Перейти к оплате' }}</span>
+              <span>{{ submitting ? 'Оформляем предзаказ…' : 'Оплатить предзаказ' }}</span>
               <strong v-if="!submitting">{{ money(total) }}</strong>
             </button>
-            <p class="pay-note">После оплаты пришлём подтверждение на e-mail. Трек-номер Ozon появится после передачи заказа в доставку.</p>
+            <p class="pay-note">После оплаты мы закрепим за вами экземпляр и пришлём подтверждение на e-mail. Трек-номер появится после передачи календаря в Ozon.</p>
           </form>
         </div>
       </section>
@@ -143,9 +143,9 @@
     <main v-else class="success-shell">
       <section class="success-card">
         <div class="success-mark">✓</div>
-        <p class="eyebrow">Заказ принят</p>
-        <h1>Календарь<br><em>уже ваш</em></h1>
-        <p>Подтверждение отправлено на <strong>{{ form.email }}</strong>. Когда посылка будет оформлена в Ozon, мы пришлём трек-номер отдельным письмом.</p>
+        <p class="eyebrow">Предзаказ оформлен</p>
+        <h1>Экземпляр<br><em>закреплён за вами</em></h1>
+        <p>Подтверждение отправлено на <strong>{{ form.email }}</strong>. Когда календарь будет передан в Ozon, мы пришлём трек-номер отдельным письмом.</p>
         <div class="success-details">
           <div><span>Номер заказа</span><strong>{{ orderNumber }}</strong></div>
           <div><span>Пункт выдачи</span><strong>{{ selectedPoint?.address }}</strong></div>
@@ -196,7 +196,7 @@
 
     <footer class="site-footer">
       <span>© 2026 KIVAI Production</span>
-      <span>Лимитированный выпуск · 142 экземпляра</span>
+      <span>Первый печатный выпуск KIVAI · 2027</span>
     </footer>
   </div>
 
