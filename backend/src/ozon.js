@@ -217,7 +217,8 @@ export async function fetchOzonPickupPoints() {
     String(item.delivery_point_id),
     Array.isArray(item.shipment_method_ids) ? item.shipment_method_ids.map(Number).filter(Number.isFinite) : []
   ]));
-  const batches = chunk(listed.map(item => Number(item.delivery_point_id)).filter(Number.isFinite), 1000);
+  // The live API enforces 100 IDs, despite the published schema allowing 1000.
+  const batches = chunk(listed.map(item => Number(item.delivery_point_id)).filter(Number.isFinite), 100);
   const details = [];
 
   for (let offset = 0; offset < batches.length; offset += 4) {
