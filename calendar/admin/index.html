@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=delivery-result-3">
+  <link rel="stylesheet" href="./styles.css?v=shipment-date-4">
 </head>
 <body>
   <header class="topbar">
@@ -66,6 +66,11 @@
           <button id="create-deliveries" type="button" class="primary" disabled>Создать для выбранных</button>
         </div>
         <div id="delivery-notice" class="notice" role="status" hidden></div>
+        <div class="shipment-plan">
+          <label for="shipment-cutoff">Плановая передача в Ozon, МСК</label>
+          <input id="shipment-cutoff" type="datetime-local" required>
+          <p class="muted">Укажите, когда планируете передать выбранные посылки в Ozon. Дата должна быть в будущем.</p>
+        </div>
         <div id="delivery-result" class="reconcile-result" aria-live="polite"></div>
         <div class="table-wrap">
           <table>
@@ -86,6 +91,6 @@
     </section>
   </main>
 
-  <script src="./app.js?v=delivery-result-3"></script>
+  <script src="./app.js?v=shipment-date-4"></script>
 </body>
 </html>

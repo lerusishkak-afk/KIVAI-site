@@ -181,13 +181,20 @@
 
   byId("create-deliveries").addEventListener("click", async () => {
     const orderNumbers = [...document.querySelectorAll(".delivery-select:checked")].map(input => input.value);
+    const planned = byId("shipment-cutoff").value;
+    const plannedTime = planned ? Date.parse(`${planned}+03:00`) : NaN;
+    if (!Number.isFinite(plannedTime) || plannedTime <= Date.now() + 60_000) {
+      setNotice(byId("delivery-notice"), "Выберите будущую дату и время передачи в Ozon (МСК).", "error");
+      byId("shipment-cutoff").focus();
+      return;
+    }
     if (!orderNumbers.length || !confirm(`Создать ${orderNumbers.length} отправлений Ozon?`)) return;
     state.deliveryBusy = true;
     updateDeliveryButton();
     byId("delivery-result").innerHTML = "";
     setNotice(byId("delivery-notice"), "Отправляем запрос в Ozon…");
     try {
-      const result = await api("/api/admin/deliveries/create", { method: "POST", body: JSON.stringify({ order_numbers: orderNumbers }) });
+      const result = await api("/api/admin/deliveries/create", { method: "POST", body: JSON.stringify({ order_numbers: orderNumbers, cutoff_at: new Date(plannedTime).toISOString() }) });
       const failed = result.results.filter(item => !item.ok);
       setNotice(byId("delivery-notice"), `Создано: ${result.results.length - failed.length}. Ошибок: ${failed.length}.`, failed.length ? "error" : "success");
       byId("delivery-result").innerHTML = result.results.map(item => `<div class="result-row"><strong>${escapeHtml(item.order_number)}</strong><span>${escapeHtml(item.ok ? `Заказ Ozon: ${item.ozon_order_number}` : item.message || "Ozon не вернул описание ошибки")}</span><span>${item.ok ? "Создан" : "Не создан"}</span></div>`).join("");

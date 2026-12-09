@@ -273,11 +273,23 @@ export async function fetchOzonPickupPoints() {
   return points;
 }
 
-function orderPosting(order) {
+export function validateShipmentCutoff(value, now = Date.now()) {
+  if (typeof value !== "string" || !/(Z|[+-]\d{2}:\d{2})$/i.test(value)) {
+    throw new Error("Укажите плановую дату и время передачи посылки в Ozon.");
+  }
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp) || timestamp <= now + 60_000) {
+    throw new Error("Плановое время передачи в Ozon должно быть в будущем. Выберите более позднюю дату и время.");
+  }
+  return new Date(timestamp).toISOString();
+}
+
+function orderPosting(order, cutoffAt) {
   const shipmentMethodId = Number(order.pickupPoint?.shipmentMethodIds?.[0]);
   if (!Number.isFinite(shipmentMethodId)) throw new Error("Ozon shipment method is missing for pickup point");
   return {
     request_id: 1,
+    ...(cutoffAt ? { cutoff_at: cutoffAt } : {}),
     shipment_method_id: shipmentMethodId,
     dimensions: {
       length_mm: config.parcel.lengthMm,
@@ -292,8 +304,8 @@ function orderPosting(order) {
   };
 }
 
-export async function checkoutOzonOrder(order) {
-  const posting = orderPosting(order);
+export async function checkoutOzonOrder(order, cutoffAt) {
+  const posting = orderPosting(order, cutoffAt);
   const payload = await callOzon("/v1/order/checkout", {
     delivery: { delivery_point: { delivery_point_id: Number(order.pickupPoint.id) } },
     postings: [posting],
@@ -309,14 +321,16 @@ export async function checkoutOzonOrder(order) {
   return { posting, checkout: result.posting };
 }
 
-export async function createOzonOrder(order) {
-  const { posting, checkout } = await checkoutOzonOrder(order);
+export async function createOzonOrder(order, plannedCutoff) {
+  const cutoffAt = validateShipmentCutoff(plannedCutoff);
+  const { posting } = await checkoutOzonOrder(order, cutoffAt);
+  validateShipmentCutoff(cutoffAt);
   const payload = await callOzon("/v1/order/create", {
     delivery: { delivery_point: { delivery_point_id: Number(order.pickupPoint.id) } },
     order_external_id: order.number,
     postings: [{
       ...posting,
-      cutoff_at: checkout.cutoff_at || undefined,
+      cutoff_at: cutoffAt,
       posting_external_id: order.number,
       description: "Настольный календарь StormBorn 2027"
     }],

@@ -7,7 +7,7 @@ import { config, isProduction } from "./config.js";
 import { buildPaymentUrl, prodamusConfigured, prodamusWebhookConfigured, verifyProdamusPayload } from "./prodamus.js";
 import { reconcileProdamusCsv } from "./reconcile.js";
 import { orderSchema } from "./validation.js";
-import { checkOzonClient, createOzonOrder, describeOzonError, fetchOzonPickupPoints, ozonConfigured } from "./ozon.js";
+import { checkOzonClient, createOzonOrder, describeOzonError, fetchOzonPickupPoints, ozonConfigured, validateShipmentCutoff } from "./ozon.js";
 import {
   SoldOutError,
   cancelOrder,
@@ -199,6 +199,9 @@ app.post("/api/admin/reconcile/apply", requireAdmin, async (request, response, n
 app.post("/api/admin/deliveries/create", requireAdmin, async (request, response, next) => {
   try {
     if (!ozonConfigured()) return response.status(503).json({ message: "Ozon API ещё не подключён." });
+    let cutoffAt;
+    try { cutoffAt = validateShipmentCutoff(request.body?.cutoff_at); }
+    catch (error) { return response.status(400).json({ message: error.message }); }
     const orderNumbers = Array.from(new Set(Array.isArray(request.body?.order_numbers) ? request.body.order_numbers : []))
       .map(value => String(value || "").trim())
       .filter(validOrderNumber)
@@ -215,8 +218,8 @@ app.post("/api/admin/deliveries/create", requireAdmin, async (request, response,
           continue;
         }
         if (order.status !== "paid") throw new Error("Оплата ещё не подтверждена");
-        const delivery = await createOzonOrder(order);
-        await markOrderDeliveryCreated(orderNumber, delivery);
+        const delivery = await createOzonOrder(order, cutoffAt);
+        await markOrderDeliveryCreated(orderNumber, delivery, cutoffAt);
         results.push({ order_number: orderNumber, ok: true, ozon_order_number: delivery.order_number });
       } catch (error) {
         results.push({ order_number: orderNumber, ok: false, message: describeOzonError(error) });
@@ -263,8 +266,8 @@ app.post("/api/webhooks/prodamus", express.urlencoded({ extended: true }), async
       paidOrder = await markOrderPaid(orderNumber, paymentId ? String(paymentId) : null);
     }
 
-    if (paidOrder && !paidOrder.ozonOrderNumber) {
-      const delivery = await createOzonOrder(paidOrder);
+    if (paidOrder?.shippingPlannedAt && !paidOrder.ozonOrderNumber) {
+      const delivery = await createOzonOrder(paidOrder, paidOrder.shippingPlannedAt);
       await markOrderDeliveryCreated(orderNumber, delivery);
     }
 

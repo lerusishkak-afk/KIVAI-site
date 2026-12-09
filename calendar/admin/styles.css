@@ -54,6 +54,9 @@ td span { color: var(--muted); }
 .status.cancelled, .status.expired { border-color: var(--red); color: var(--red); }
 .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .row-actions button { min-height: 32px; padding: 0 9px; font-size: 7px; }
+.shipment-plan { margin-top: 20px; }
+.shipment-plan label { display: block; margin-bottom: 8px; font-size: 11px; }
+.shipment-plan input { display: block; width: min(100%, 360px); min-width: 0; min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); background: transparent; color: var(--wine); }
 @media (max-width: 760px) {
   main { width: min(100% - 22px, 1320px); padding-top: 24px; }
   #auth-form { grid-template-columns: 1fr; }

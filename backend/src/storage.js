@@ -307,7 +307,7 @@ export async function cancelOrder(orderNumber) {
   });
 }
 
-export async function markOrderDeliveryCreated(orderNumber, delivery) {
+export async function markOrderDeliveryCreated(orderNumber, delivery, plannedCutoff = null) {
   return withStockLock(async () => {
     const orderKey = `${ORDER_PREFIX}${orderNumber}.json`;
     const order = await getJson(orderKey, null);
@@ -316,6 +316,7 @@ export async function markOrderDeliveryCreated(orderNumber, delivery) {
     order.status = "delivery_created";
     order.ozonOrderNumber = delivery.order_number;
     order.ozonPostings = delivery.postings;
+    if (plannedCutoff) order.shippingPlannedAt = plannedCutoff;
     order.updatedAt = new Date().toISOString();
     await putJson(orderKey, order);
 
