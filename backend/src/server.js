@@ -4,10 +4,10 @@ import express from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { config, isProduction } from "./config.js";
-import { countReservedCalendars, initializeDatabase, pool } from "./db.js";
-import { buildPaymentUrl, prodamusConfigured, verifyProdamusPayload } from "./prodamus.js";
+import { countReservedCalendars, initializeDatabase, lockCalendarStock, pool, replacePickupPoints } from "./db.js";
+import { buildPaymentUrl, prodamusConfigured, prodamusWebhookConfigured, verifyProdamusPayload } from "./prodamus.js";
 import { orderSchema } from "./validation.js";
-import { checkOzonClient, ozonConfigured } from "./ozon.js";
+import { checkOzonClient, fetchOzonPickupPoints, ozonConfigured } from "./ozon.js";
 
 const app = express();
 
@@ -27,6 +27,7 @@ app.get("/api/public-config", async (_request, response, next) => {
     response.json({
       product_price: config.productPrice,
       delivery_price: config.deliveryPrice,
+      sale_limit: config.saleLimit,
       remaining: Math.max(0, config.saleLimit - reserved)
     });
   } catch (error) {
@@ -95,10 +96,11 @@ app.post("/api/orders", rateLimit({ windowMs: 10 * 60_000, limit: 12 }), async (
 
     client = await pool.connect();
     await client.query("BEGIN");
+    await lockCalendarStock(client);
     const reserved = await countReservedCalendars(client);
     if (reserved + input.quantity > config.saleLimit) {
       await client.query("ROLLBACK");
-      return response.status(409).json({ message: "Тираж уже закончился или осталось меньше экземпляров." });
+      return response.status(409).json({ sold_out: true, remaining: 0, message: "Тираж закончился. Новые заказы закрыты." });
     }
 
     const point = await client.query("SELECT id FROM pickup_points WHERE id = $1 AND active = TRUE", [input.pickup_point.id]);
@@ -143,7 +145,7 @@ app.post("/api/orders", rateLimit({ windowMs: 10 * 60_000, limit: 12 }), async (
 
 app.post("/api/webhooks/prodamus", express.urlencoded({ extended: true }), async (request, response, next) => {
   try {
-    if (!pool || !prodamusConfigured()) return response.status(503).send("not configured");
+    if (!pool || !prodamusWebhookConfigured()) return response.status(503).send("not configured");
     const signature = request.get("Sign");
     if (!verifyProdamusPayload(request.body, signature)) return response.status(400).send("invalid signature");
 
@@ -183,8 +185,24 @@ app.use((error, _request, response, _next) => {
   response.status(500).json({ message: "Внутренняя ошибка. Попробуйте ещё раз позже." });
 });
 
+async function syncPickupPoints() {
+  if (!pool || !ozonConfigured()) return;
+  try {
+    const points = await fetchOzonPickupPoints();
+    const count = await replacePickupPoints(points);
+    console.log(`Ozon pickup points synced: ${count}`);
+  } catch (error) {
+    console.error("Ozon pickup-point sync failed", error);
+  }
+}
+
 initializeDatabase()
-  .then(() => app.listen(config.port, () => console.log(`KIVAI calendar API listening on ${config.port}`)))
+  .then(() => {
+    app.listen(config.port, () => console.log(`KIVAI calendar API listening on ${config.port}`));
+    void syncPickupPoints();
+    const syncTimer = setInterval(() => void syncPickupPoints(), 24 * 60 * 60_000);
+    syncTimer.unref();
+  })
   .catch(error => {
     console.error("Database initialization failed", error);
     process.exit(1);

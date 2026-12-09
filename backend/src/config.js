@@ -21,6 +21,7 @@ export const config = Object.freeze({
   },
   prodamus: {
     paymentUrl: process.env.PRODAMUS_PAYMENT_URL || "",
+    fixedPaymentUrl: process.env.PRODAMUS_FIXED_PAYMENT_URL || "https://link.payform.ru/?paymentLinkId=432cf1ce-ac0c-474f-aa58-3b1f947ebdfb",
     secretKey: process.env.PRODAMUS_SECRET_KEY || "",
     sys: process.env.PRODAMUS_SYS || "",
     returnUrl: process.env.PRODAMUS_RETURN_URL || "https://kivaiprod.ru/calendar/",

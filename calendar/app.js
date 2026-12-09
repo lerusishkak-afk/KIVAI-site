@@ -3,6 +3,7 @@
   const query = new URLSearchParams(window.location.search);
   const isDemo = query.get("demo") === "1" || ["localhost", "127.0.0.1"].includes(window.location.hostname);
   const apiBase = window.KIVAI_API_BASE || (isDemo ? "http://localhost:3000" : "https://api.kivaiprod.ru");
+  const paymentLink = "https://link.payform.ru/?paymentLinkId=432cf1ce-ac0c-474f-aa58-3b1f947ebdfb";
 
   const DEMO_POINTS = [
     {
@@ -65,6 +66,9 @@
         pendingPoint: null,
         pointsLoading: false,
         pointNotice: "",
+        showPointSuggestions: false,
+        pointSearchTimer: null,
+        stockTimer: null,
         map: null,
         markers: [],
         success: query.get("payment") === "success",
@@ -75,28 +79,39 @@
     computed: {
       total() {
         return this.productPrice + this.deliveryPrice;
+      },
+      soldOut() {
+        return Number(this.remaining) <= 0;
       }
     },
 
     async mounted() {
       document.addEventListener("keydown", this.handleEscape);
-      try {
-        const response = await fetch(`${apiBase}/api/public-config`, { signal: AbortSignal.timeout(3500) });
-        if (!response.ok) return;
-        const data = await response.json();
-        this.productPrice = Number(data.product_price) || this.productPrice;
-        this.deliveryPrice = Number(data.delivery_price) || this.deliveryPrice;
-        this.remaining = Number.isFinite(Number(data.remaining)) ? Number(data.remaining) : this.remaining;
-      } catch (_) {
-        // The static preview remains usable while the protected backend is not deployed.
-      }
+      await this.refreshPublicConfig();
+      this.stockTimer = window.setInterval(() => this.refreshPublicConfig(), 15_000);
     },
 
     beforeUnmount() {
       document.removeEventListener("keydown", this.handleEscape);
+      window.clearTimeout(this.pointSearchTimer);
+      window.clearInterval(this.stockTimer);
     },
 
     methods: {
+      async refreshPublicConfig() {
+        if (isDemo) return;
+        try {
+          const response = await fetch(`${apiBase}/api/public-config`, { signal: AbortSignal.timeout(3500) });
+          if (!response.ok) return;
+          const data = await response.json();
+          this.productPrice = Number(data.product_price) || this.productPrice;
+          this.deliveryPrice = Number(data.delivery_price) || this.deliveryPrice;
+          this.remaining = Number.isFinite(Number(data.remaining)) ? Number(data.remaining) : this.remaining;
+        } catch (_) {
+          // The static preview remains usable while the protected backend is not deployed.
+        }
+      },
+
       money(value) {
         return `${new Intl.NumberFormat("ru-RU").format(value)} ₽`;
       },
@@ -106,7 +121,26 @@
         this.submitError = "";
       },
 
-      handlePhoneInput() {
+      ensurePhonePrefix() {
+        if (!this.form.phone) this.form.phone = "+7 ";
+      },
+
+      formatRussianPhone(value) {
+        let digits = String(value || "").replace(/\D/g, "");
+        if (digits.startsWith("7") || digits.startsWith("8")) digits = digits.slice(1);
+        digits = digits.slice(0, 10);
+
+        if (!digits) return "+7 ";
+        let formatted = `+7 (${digits.slice(0, 3)}`;
+        if (digits.length >= 3) formatted += ")";
+        if (digits.length > 3) formatted += ` ${digits.slice(3, 6)}`;
+        if (digits.length > 6) formatted += `-${digits.slice(6, 8)}`;
+        if (digits.length > 8) formatted += `-${digits.slice(8, 10)}`;
+        return formatted;
+      },
+
+      handlePhoneInput(event) {
+        this.form.phone = this.formatRussianPhone(event?.target?.value ?? this.form.phone);
         this.clearError("phone");
         this.phoneVerified = false;
         this.selectedPoint = null;
@@ -118,7 +152,7 @@
         const errors = {};
         const digits = this.form.phone.replace(/\D/g, "");
         if (this.form.name.length < 3) errors.name = "Укажите имя и фамилию";
-        if (digits.length < 10 || digits.length > 12) errors.phone = "Проверьте номер телефона";
+        if (digits.length !== 11 || !digits.startsWith("7")) errors.phone = "Введите российский номер телефона";
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email)) errors.email = "Проверьте e-mail";
         if (!this.selectedPoint) errors.pickupPoint = "Выберите пункт выдачи";
         if (!this.form.termsAccepted) errors.termsAccepted = "Нужно принять условия продажи";
@@ -129,15 +163,13 @@
 
       async submitOrder() {
         this.submitError = "";
+        if (this.soldOut) return;
         if (!this.validate()) return;
 
         if (isDemo) {
           this.submitting = true;
-          await new Promise(resolve => setTimeout(resolve, 650));
-          this.orderNumber = `KIVAI-${String(Math.floor(Math.random() * 9000) + 1000)}`;
-          this.success = true;
-          this.submitting = false;
-          window.scrollTo({ top: 0, behavior: "smooth" });
+          await new Promise(resolve => setTimeout(resolve, 350));
+          window.location.assign(paymentLink);
           return;
         }
 
@@ -159,6 +191,7 @@
             })
           });
           const data = await response.json().catch(() => ({}));
+          if (response.status === 409 && data.sold_out) this.remaining = 0;
           if (!response.ok) throw new Error(data.message || "Не удалось создать заказ. Попробуйте ещё раз.");
           if (!data.payment_url) throw new Error("Платёжная ссылка пока не получена.");
           window.location.assign(data.payment_url);
@@ -171,7 +204,7 @@
 
       async openPickupModal() {
         const digits = this.form.phone.replace(/\D/g, "");
-        if (digits.length < 10 || digits.length > 12) {
+        if (digits.length !== 11 || !digits.startsWith("7")) {
           this.errors.phone = "Введите номер телефона, привязанный к вашему аккаунту Ozon";
           return;
         }
@@ -230,6 +263,19 @@
       async searchPoints() {
         this.pointsLoading = true;
         this.pointNotice = "";
+
+        if (isDemo) {
+          const term = String(this.pointQuery || "Санкт-Петербург").trim().toLocaleLowerCase("ru-RU");
+          this.pickupPoints = DEMO_POINTS.filter(point => point.address.toLocaleLowerCase("ru-RU").includes(term));
+          if (!this.pickupPoints.length && term === "санкт-петербург") this.pickupPoints = [...DEMO_POINTS];
+          this.pointNotice = "Сейчас показан демонстрационный список. После подключения ключей кабинет Ozon подставит актуальные ПВЗ.";
+          this.pointsLoading = false;
+          this.showPointSuggestions = true;
+          await nextTick();
+          this.drawMarkers();
+          return;
+        }
+
         try {
           const response = await fetch(`${apiBase}/api/pickup-points?q=${encodeURIComponent(this.pointQuery || "Санкт-Петербург")}`, {
             signal: AbortSignal.timeout(8000)
@@ -242,15 +288,38 @@
           if (!isDemo) {
             this.pickupPoints = [];
             this.pointNotice = "Карта Ozon временно недоступна. Попробуйте повторить поиск через минуту.";
-          } else {
-            this.pickupPoints = DEMO_POINTS;
-            this.pointNotice = "Демонстрационные пункты. После подключения ключей здесь появятся актуальные ПВЗ Ozon.";
           }
         } finally {
           this.pointsLoading = false;
           await nextTick();
           this.drawMarkers();
         }
+      },
+
+      queuePointSearch() {
+        this.showPointSuggestions = true;
+        window.clearTimeout(this.pointSearchTimer);
+        if (String(this.pointQuery || "").trim().length < 2) {
+          this.pickupPoints = [];
+          return;
+        }
+        this.pointSearchTimer = window.setTimeout(() => this.searchPoints(), 280);
+      },
+
+      openPointSuggestions() {
+        this.showPointSuggestions = true;
+        if (!this.pickupPoints.length) this.searchPoints();
+      },
+
+      closePointSuggestions() {
+        window.setTimeout(() => { this.showPointSuggestions = false; }, 120);
+      },
+
+      choosePointSuggestion(point) {
+        this.pendingPoint = point;
+        this.pointQuery = point.address;
+        this.showPointSuggestions = false;
+        this.focusPoint(point);
       },
 
       drawMarkers() {

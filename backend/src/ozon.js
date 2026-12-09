@@ -37,7 +37,9 @@ export async function getOzonToken() {
 
   tokenCache = {
     value: data.access_token,
-    expiresAt: Number(data.expires_in) || now + 3500
+    expiresAt: Number(data.expires_in) > now
+      ? Number(data.expires_in)
+      : now + (Number(data.expires_in) || 3500)
   };
   return tokenCache.value;
 }
@@ -79,5 +81,82 @@ export async function checkOzonClient(phone) {
     throw new Error("Ozon client check returned an unexpected response");
   }
   return canBeDelivered;
+}
+
+const firstValue = (...values) => values.find(value => value !== undefined && value !== null && value !== "");
+
+function readCoordinates(point) {
+  const coordinates = point.coordinates || point.coordinate || point.location || point.geo || {};
+  return {
+    lat: Number(firstValue(point.latitude, point.lat, coordinates.latitude, coordinates.lat)),
+    lng: Number(firstValue(point.longitude, point.lng, point.lon, coordinates.longitude, coordinates.lng, coordinates.lon))
+  };
+}
+
+function readAddress(point) {
+  const address = point.address;
+  if (typeof address === "string") return address.trim();
+  return String(firstValue(
+    point.full_address,
+    point.address_full,
+    address?.full_address,
+    address?.address,
+    address?.formatted,
+    address?.text
+  ) || "").trim();
+}
+
+function readSchedule(point) {
+  const schedule = firstValue(point.schedule, point.working_hours, point.work_time, point.work_schedule);
+  if (typeof schedule === "string") return schedule.trim();
+  if (Array.isArray(schedule)) {
+    return schedule.map(item => typeof item === "string"
+      ? item
+      : [item?.day, item?.time || item?.hours].filter(Boolean).join(": "))
+      .filter(Boolean)
+      .join("; ");
+  }
+  return "";
+}
+
+export function extractOzonPickupPoints(payload) {
+  const candidates = [
+    payload?.points,
+    payload?.items,
+    payload?.result?.points,
+    payload?.result?.items,
+    payload?.result,
+    payload?.data?.points,
+    payload?.data?.items,
+    payload?.data,
+    payload
+  ];
+  const source = candidates.find(Array.isArray) || [];
+
+  return source.map(point => {
+    const id = firstValue(point.id, point.point_id, point.map_point_id, point.pickup_point_id, point.object_id);
+    const address = readAddress(point);
+    const { lat, lng } = readCoordinates(point);
+    if (id === undefined || !address || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+    const nestedAddress = point.address && typeof point.address === "object" ? point.address : {};
+    const city = String(firstValue(point.city, point.city_name, nestedAddress.city, nestedAddress.city_name) || address.split(",")[0] || "").trim();
+    return {
+      id: String(id),
+      address,
+      city,
+      schedule: readSchedule(point),
+      lat,
+      lng,
+      raw: point
+    };
+  }).filter(Boolean);
+}
+
+export async function fetchOzonPickupPoints() {
+  const payload = await callOzon("/v1/delivery/point/list", {});
+  const points = extractOzonPickupPoints(payload);
+  if (!points.length) throw new Error("Ozon pickup-point list returned no usable points");
+  return points;
 }
 

@@ -10,25 +10,25 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfQ3ynhMCqSgqxNf6JloqU0L0xGm8i/I=" crossorigin="">
-  <link rel="stylesheet" href="/legal/cookie-notice.css">
+  <link rel="stylesheet" href="../legal/cookie-notice.css">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <div id="app" v-cloak>
     <header class="topbar">
-      <a class="brand" href="/" aria-label="KIVAI Production">
+      <a class="brand" href="../index.html" aria-label="KIVAI Production">
         <span class="brand-main">KIVAI</span>
         <span class="brand-side">prod<span></span></span>
       </a>
-      <a class="back-link" href="/">Вернуться на сайт</a>
+      <a class="back-link" href="../index.html">Вернуться на сайт</a>
     </header>
 
     <main v-if="!success" class="checkout-shell">
       <section class="product-column" aria-labelledby="product-title">
         <div class="product-intro">
-          <p class="eyebrow">Первый печатный выпуск KIVAI · лимитированный тираж</p>
-          <h1 id="product-title">2027 закончится.<br><em>StormBorn останется.</em></h1>
-          <p class="product-copy">145 настольных календарей на переплётном картоне — с кольцами и отдельными численниками. Когда год закончится, календарные листы можно снять, а карточки с двенадцатью авторскими композициями оставить как коллекцию артов.</p>
+          <p class="eyebrow">Лимитированный тираж календарей · 145 экземпляров</p>
+          <h1 id="product-title">2026 закончится,<br><em>а StormBorn останется.</em></h1>
+          <p class="product-copy">Настольный календарь формата A5 на переплётном картоне. Внутри — двенадцать авторских композиций StormBorn; численники напечатаны на отдельных листах, поэтому после 2027 года карточки можно сохранить как коллекцию артов.</p>
         </div>
 
         <figure class="product-shot">
@@ -44,7 +44,7 @@
         <dl class="specs">
           <div><dt>Формат</dt><dd>A5, настольный</dd></div>
           <div><dt>Основа</dt><dd>Переплётный картон</dd></div>
-          <div><dt>Конструкция</dt><dd>Кольца и съёмные численники</dd></div>
+          <div><dt>Конструкция</dt><dd>Кольца и отдельные численники</dd></div>
           <div><dt>Тираж</dt><dd>145 экземпляров</dd></div>
         </dl>
       </section>
@@ -56,12 +56,19 @@
               <p class="eyebrow">Платный предзаказ · Россия</p>
               <h2 id="order-title">Закрепить экземпляр</h2>
             </div>
-            <span class="stock-badge">В продаже: {{ remaining }}</span>
+            <span class="stock-badge">{{ remaining > 0 ? 'В продаже: ' + remaining : 'Тираж распродан' }}</span>
           </div>
 
-          <div class="price-row">
-            <div><span>Календарь + доставка в ПВЗ Ozon</span><strong>{{ money(total) }}</strong></div>
+          <div v-if="soldOut" class="sold-out-card" role="status">
+            <p class="eyebrow">Предзаказ закрыт</p>
+            <h3>Все 145 экземпляров нашли своих владельцев.</h3>
+            <p>Если освободится неоплаченная бронь, форма снова откроется автоматически.</p>
           </div>
+
+          <template v-else>
+            <div class="price-row">
+              <div><span>Календарь + доставка в ПВЗ Ozon</span><strong>{{ money(total) }}</strong></div>
+            </div>
 
           <div class="shipping-window">
             <span>Планируем отправку</span>
@@ -69,7 +76,7 @@
             <small>Дата зависит от готовности тиража в типографии. Если производство займёт больше времени, мы сообщим об этом на e-mail. Предельный срок передачи в доставку — 31 января 2027 года.</small>
           </div>
 
-          <form class="order-form" @submit.prevent="submitOrder" novalidate>
+            <form class="order-form" @submit.prevent="submitOrder" novalidate>
             <label class="field" :class="{ invalid: errors.name }">
               <span>Имя и фамилия</span>
               <input v-model.trim="form.name" type="text" autocomplete="name" placeholder="Анна Смирнова" @input="clearError('name')">
@@ -79,7 +86,7 @@
             <div class="field-row two-fields">
               <label class="field" :class="{ invalid: errors.phone }">
                 <span>Телефон, привязанный к Ozon</span>
-                <input v-model.trim="form.phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+7 999 000-00-00" @input="handlePhoneInput">
+                <input v-model="form.phone" type="tel" autocomplete="tel" inputmode="numeric" placeholder="+7 (___) ___-__-__" @focus="ensurePhonePrefix" @input="handlePhoneInput">
                 <small v-if="!errors.phone" class="field-hint">По этому номеру Ozon проверит возможность доставки и покажет доступные ПВЗ.</small>
                 <small v-if="errors.phone">{{ errors.phone }}</small>
               </label>
@@ -114,13 +121,13 @@
             <div class="consents">
               <label class="consent" :class="{ invalid: errors.termsAccepted }">
                 <input v-model="form.termsAccepted" type="checkbox" @change="clearError('termsAccepted')">
-                <span>Я принимаю <a href="/legal/offer.html" target="_blank" rel="noopener">публичную оферту</a> и ознакомлен(а) с условиями <a href="/legal/delivery-and-returns.html" target="_blank" rel="noopener">доставки и возврата</a>.</span>
+                <span>Я принимаю <a href="../legal/offer.html" target="_blank" rel="noopener">публичную оферту</a> и ознакомлен(а) с условиями <a href="../legal/delivery-and-returns.html" target="_blank" rel="noopener">доставки и возврата</a>.</span>
               </label>
               <small v-if="errors.termsAccepted" class="field-error consent-error">{{ errors.termsAccepted }}</small>
 
               <label class="consent" :class="{ invalid: errors.dataConsent }">
                 <input v-model="form.dataConsent" type="checkbox" @change="clearError('dataConsent')">
-                <span>Я даю отдельное <a href="/legal/personal-data-consent.html" target="_blank" rel="noopener">согласие на обработку персональных данных</a> в соответствии с <a href="/legal/privacy.html" target="_blank" rel="noopener">политикой обработки данных</a>.</span>
+                <span>Я даю отдельное <a href="../legal/personal-data-consent.html" target="_blank" rel="noopener">согласие на обработку персональных данных</a> в соответствии с <a href="../legal/privacy.html" target="_blank" rel="noopener">политикой обработки данных</a>.</span>
               </label>
               <small v-if="errors.dataConsent" class="field-error consent-error">{{ errors.dataConsent }}</small>
             </div>
@@ -132,7 +139,8 @@
               <strong v-if="!submitting">{{ money(total) }}</strong>
             </button>
             <p class="pay-note">В Prodamus заказ отобразится одной позицией «Календарь с доставкой» на 2 300 ₽. Оплата закрепляет за вами один экземпляр.</p>
-          </form>
+            </form>
+          </template>
         </div>
       </section>
     </main>
@@ -148,7 +156,7 @@
           <div><span>Статус</span><strong>Оплата проверяется</strong></div>
           <div><span>Оплачено</span><strong>{{ money(total) }}</strong></div>
         </div>
-        <a class="return-button" href="/">Вернуться на KIVAI</a>
+        <a class="return-button" href="../index.html">Вернуться на KIVAI</a>
       </section>
     </main>
 
@@ -163,7 +171,15 @@
         </header>
 
         <div class="pickup-search">
-          <input v-model.trim="pointQuery" type="search" placeholder="Город, улица или метро" @keyup.enter="searchPoints">
+          <div class="pickup-search-field">
+            <input v-model.trim="pointQuery" type="search" placeholder="Город, улица или метро" autocomplete="off" @focus="openPointSuggestions" @blur="closePointSuggestions" @input="queuePointSearch" @keyup.enter="searchPoints">
+            <div v-if="showPointSuggestions && pickupPoints.length" class="point-suggestions" role="listbox" aria-label="Подсказки пунктов выдачи">
+              <button v-for="point in pickupPoints.slice(0, 6)" :key="`suggestion-${point.id}`" type="button" role="option" @mousedown.prevent="choosePointSuggestion(point)">
+                <strong>{{ point.address }}</strong>
+                <small>{{ point.schedule || 'Режим работы уточняется' }}</small>
+              </button>
+            </div>
+          </div>
           <button type="button" @click="searchPoints" :disabled="pointsLoading">{{ pointsLoading ? 'Ищем…' : 'Найти' }}</button>
         </div>
 
@@ -194,7 +210,7 @@
     <footer class="site-footer">
       <div class="footer-grid">
         <div>
-          <a class="footer-brand" href="/" aria-label="KIVAI Production">
+          <a class="footer-brand" href="../index.html" aria-label="KIVAI Production">
             <span class="brand-main">KIVAI</span>
             <span class="brand-side">prod<span></span></span>
           </a>
@@ -203,19 +219,19 @@
         <div>
           <h2>Навигация</h2>
           <nav class="footer-links" aria-label="Навигация">
-            <a href="/">Вернуться на основной сайт</a>
-            <a href="/#footer">Контакты и реквизиты продавца</a>
+            <a href="../index.html">Вернуться на основной сайт</a>
+            <a href="../index.html#footer">Контакты и реквизиты продавца</a>
           </nav>
         </div>
         <div>
           <h2>Документы</h2>
           <nav class="footer-links" aria-label="Документы">
-            <a href="/legal/offer.html">Публичная оферта</a>
-            <a href="/legal/user-agreement.html">Пользовательское соглашение</a>
-            <a href="/legal/privacy.html">Политика обработки данных</a>
-            <a href="/legal/personal-data-consent.html">Согласие на обработку данных</a>
-            <a href="/legal/cookies.html">Политика cookies</a>
-            <a href="/legal/delivery-and-returns.html">Доставка и возврат</a>
+            <a href="../legal/offer.html">Публичная оферта</a>
+            <a href="../legal/user-agreement.html">Пользовательское соглашение</a>
+            <a href="../legal/privacy.html">Политика обработки данных</a>
+            <a href="../legal/personal-data-consent.html">Согласие на обработку данных</a>
+            <a href="../legal/cookies.html">Политика cookies</a>
+            <a href="../legal/delivery-and-returns.html">Доставка и возврат</a>
           </nav>
         </div>
       </div>
@@ -226,6 +242,6 @@
   <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="./app.js"></script>
-  <script src="/legal/cookie-notice.js"></script>
+  <script src="../legal/cookie-notice.js"></script>
 </body>
 </html>

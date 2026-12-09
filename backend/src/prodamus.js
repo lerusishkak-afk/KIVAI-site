@@ -2,7 +2,11 @@ import crypto from "node:crypto";
 import { config } from "./config.js";
 
 export function prodamusConfigured() {
-  return Boolean(config.prodamus.paymentUrl && config.prodamus.secretKey);
+  return Boolean((config.prodamus.paymentUrl && config.prodamus.secretKey) || config.prodamus.fixedPaymentUrl);
+}
+
+export function prodamusWebhookConfigured() {
+  return Boolean(config.prodamus.secretKey);
 }
 
 function stringifyAndSort(value) {
@@ -47,6 +51,7 @@ export function verifyProdamusPayload(payload, signature) {
 
 export function buildPaymentUrl(order) {
   if (!prodamusConfigured()) return null;
+  if (!config.prodamus.paymentUrl || !config.prodamus.secretKey) return config.prodamus.fixedPaymentUrl;
   const payload = {
     do: "pay",
     sys: config.prodamus.sys,

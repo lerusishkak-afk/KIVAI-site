@@ -76,3 +76,57 @@ export async function countReservedCalendars(client = pool) {
   return result.rows[0]?.count || 0;
 }
 
+export async function lockCalendarStock(client) {
+  await client.query("SELECT pg_advisory_xact_lock(hashtext('kivai_calendar_stock_2027'))");
+}
+
+export async function replacePickupPoints(points) {
+  if (!pool || !Array.isArray(points) || !points.length) return 0;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("UPDATE pickup_points SET active = FALSE");
+
+    const chunkSize = 1000;
+    for (let offset = 0; offset < points.length; offset += chunkSize) {
+      const chunk = points.slice(offset, offset + chunkSize);
+      await client.query(`
+        WITH incoming AS (
+          SELECT *
+          FROM jsonb_to_recordset($1::jsonb) AS point(
+            id TEXT,
+            address TEXT,
+            city TEXT,
+            schedule TEXT,
+            lat DOUBLE PRECISION,
+            lng DOUBLE PRECISION,
+            raw JSONB
+          )
+        )
+        INSERT INTO pickup_points (
+          id, address, city, schedule, latitude, longitude, raw, active, synced_at
+        )
+        SELECT id, address, city, schedule, lat, lng, raw, TRUE, NOW()
+        FROM incoming
+        ON CONFLICT (id) DO UPDATE SET
+          address = EXCLUDED.address,
+          city = EXCLUDED.city,
+          schedule = EXCLUDED.schedule,
+          latitude = EXCLUDED.latitude,
+          longitude = EXCLUDED.longitude,
+          raw = EXCLUDED.raw,
+          active = TRUE,
+          synced_at = NOW()
+      `, [JSON.stringify(chunk)]);
+    }
+
+    await client.query("COMMIT");
+    return points.length;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
