@@ -20,6 +20,7 @@ import {
   markOrderAwaitingReview,
   markOrderDeliveryCreated,
   markOrderPaid,
+  pickupPointsNeedRefresh,
   replacePickupPoints,
   searchPickupPoints,
   storageConfigured
@@ -286,7 +287,7 @@ app.use((error, _request, response, _next) => {
 });
 
 async function syncPickupPoints() {
-  if (!storageConfigured() || !ozonConfigured()) return;
+  if (!storageConfigured() || !ozonConfigured() || !pickupPointsNeedRefresh()) return;
   try {
     const points = await fetchOzonPickupPoints();
     const count = await replacePickupPoints(points);
@@ -300,7 +301,7 @@ initializeStorage()
   .then(() => {
     app.listen(config.port, () => console.log(`KIVAI calendar API listening on ${config.port}`));
     void syncPickupPoints();
-    const syncTimer = setInterval(() => void syncPickupPoints(), 24 * 60 * 60_000);
+    const syncTimer = setInterval(() => void syncPickupPoints(), 60 * 60_000);
     syncTimer.unref();
   })
   .catch(error => {

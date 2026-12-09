@@ -17,6 +17,7 @@ const LOCK_TTL_MS = 20_000;
 const LOCK_WAIT_MS = 8_000;
 
 let pickupPoints = [];
+let pickupPointsUpdatedAt = 0;
 
 export class SoldOutError extends Error {
   constructor() {
@@ -70,6 +71,9 @@ async function getJson(key, fallback = null) {
   if (!client) return fallback;
   try {
     const result = await client.send(new GetObjectCommand(bucketInput(key)));
+    if (key === POINTS_KEY && result.LastModified) {
+      pickupPointsUpdatedAt = Date.parse(result.LastModified) || 0;
+    }
     const text = await bodyToString(result.Body);
     return text ? JSON.parse(text) : fallback;
   } catch (error) {
@@ -331,7 +335,12 @@ export async function replacePickupPoints(points) {
   if (!client || !Array.isArray(points) || !points.length) return 0;
   pickupPoints = points;
   await putJson(POINTS_KEY, points);
+  pickupPointsUpdatedAt = Date.now();
   return points.length;
+}
+
+export function pickupPointsNeedRefresh(now = Date.now()) {
+  return !pickupPoints.length || now - pickupPointsUpdatedAt >= 24 * 60 * 60_000;
 }
 
 export function findPickupPoint(id) {

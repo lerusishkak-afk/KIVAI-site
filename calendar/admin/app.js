@@ -14,7 +14,7 @@
     let response;
     try { response = await fetch(`${apiBase}${path}`, {
       ...options,
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(path === "/api/admin/deliveries/create" ? 180_000 : 45_000),
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${state.token}`,
@@ -180,6 +180,7 @@
   });
 
   byId("create-deliveries").addEventListener("click", async () => {
+    if (state.deliveryBusy) return;
     const orderNumbers = [...document.querySelectorAll(".delivery-select:checked")].map(input => input.value);
     const planned = byId("shipment-cutoff").value;
     const plannedTime = planned ? Date.parse(`${planned}+03:00`) : NaN;
@@ -192,7 +193,7 @@
     state.deliveryBusy = true;
     updateDeliveryButton();
     byId("delivery-result").innerHTML = "";
-    setNotice(byId("delivery-notice"), "Отправляем запрос в Ozon…");
+    setNotice(byId("delivery-notice"), "Соединяемся с Ozon, рассчитываем доставку и создаём заказ. Дождитесь ответа; при медленной связи это может занять до трёх минут.");
     try {
       const result = await api("/api/admin/deliveries/create", { method: "POST", body: JSON.stringify({ order_numbers: orderNumbers, cutoff_at: new Date(plannedTime).toISOString() }) });
       const failed = result.results.filter(item => !item.ok);

@@ -8,15 +8,40 @@ const scopes = [
 ];
 
 let tokenCache = null;
+const apiCookies = new Map();
+const NETWORK_ERRORS = new Set(["UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT", "ETIMEDOUT", "ECONNRESET", "ECONNREFUSED", "EAI_AGAIN", "ENETUNREACH"]);
+
+function isNetworkError(error) {
+  return ["TimeoutError", "AbortError"].includes(error?.name)
+    || NETWORK_ERRORS.has(error?.cause?.code)
+    || error?.cause?.errors?.some(item => NETWORK_ERRORS.has(item.code));
+}
+
+export async function fetchOzonWithRetry(url, options, { stage, retrySafe, timeoutMs = 12_000 } = {}) {
+  const attempts = retrySafe ? 2 : 1;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      return await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (error) {
+      error.ozonStage = stage;
+      error.networkAttempts = attempt + 1;
+      if (!isNetworkError(error) || attempt + 1 === attempts) throw error;
+      await new Promise(resolve => setTimeout(resolve, 350));
+    }
+  }
+}
 
 export function ozonConfigured() {
   return Boolean(config.ozon.clientId && config.ozon.clientSecret);
 }
 
 export function describeOzonError(error) {
-  if (["TimeoutError", "AbortError"].includes(error?.name)
-    || ["UND_ERR_CONNECT_TIMEOUT", "ETIMEDOUT", "ECONNRESET"].includes(error?.cause?.code)) {
-    return "Не удалось получить ответ Ozon: соединение прервалось или истекло время ожидания. Проверьте кабинет Ozon перед повторной попыткой.";
+  if (isNetworkError(error)) {
+    const stage = ({ token: "авторизация", "/v1/order/checkout": "расчёт доставки", "/v1/order/create": "создание заказа" })[error.ozonStage] || "запрос к Ozon";
+    const advice = error.ozonStage && error.ozonStage !== "/v1/order/create"
+      ? "Запрос создания заказа ещё не отправлялся."
+      : "Проверьте кабинет Ozon перед повторной попыткой.";
+    return `Нет ответа Ozon: ${stage}. Попыток соединения: ${error.networkAttempts || 1}. ${advice}`;
   }
   const message = error?.message || "Не удалось создать доставку";
   const details = [error?.providerCode, error?.providerMessage].filter(Boolean).join(": ");
@@ -28,7 +53,7 @@ export async function getOzonToken() {
   const now = Math.floor(Date.now() / 1000);
   if (tokenCache && tokenCache.expiresAt > now + 90) return tokenCache.value;
 
-  const response = await fetch(config.ozon.tokenUrl, {
+  const response = await fetchOzonWithRetry(config.ozon.tokenUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -36,9 +61,8 @@ export async function getOzonToken() {
       client_secret: config.ozon.clientSecret,
       grant_type: "client_credentials",
       scope: scopes
-    }),
-    signal: AbortSignal.timeout(12_000)
-  });
+    })
+  }, { stage: "token", retrySafe: true });
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.access_token) {
@@ -54,8 +78,16 @@ export async function getOzonToken() {
   return tokenCache.value;
 }
 
-function parseSetCookie(value) {
-  return String(value || "").split(",").map(item => item.split(";")[0].trim()).filter(Boolean).join("; ");
+function collectApiCookies(headers, origin) {
+  const values = headers.getSetCookie?.() || [headers.get("set-cookie")];
+  const jar = apiCookies.get(origin) || new Map();
+  for (const value of values) {
+    const pair = String(value || "").split(";")[0].trim();
+    const separator = pair.indexOf("=");
+    if (separator > 0) jar.set(pair.slice(0, separator), pair);
+  }
+  apiCookies.set(origin, jar);
+  return [...jar.values()].join("; ");
 }
 
 export async function callOzon(path, body, extraHeaders = {}) {
@@ -63,11 +95,11 @@ export async function callOzon(path, body, extraHeaders = {}) {
   const originalUrl = new URL(path, config.ozon.apiUrl);
   const payload = JSON.stringify(body);
   let url = originalUrl;
-  let cookie = "";
+  let cookie = [...(apiCookies.get(originalUrl.origin)?.values() || [])].join("; ");
   let response;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    response = await fetch(url, {
+    response = await fetchOzonWithRetry(url, {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${token}`,
@@ -76,16 +108,16 @@ export async function callOzon(path, body, extraHeaders = {}) {
         ...extraHeaders
       },
       body: payload,
-      redirect: "manual",
-      signal: AbortSignal.timeout(20_000)
-    });
+      redirect: "manual"
+    }, { stage: path, retrySafe: ["/v1/order/checkout", "/v1/delivery-point/info", "/v1/delivery-point/list", "/v1/delivery/check-client"].includes(path)
+      || (path === "/v1/order/create" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(extraHeaders["Idempotency-Key"] || "")) });
 
     if (![302, 307, 308].includes(response.status)) break;
     const location = response.headers.get("location");
     if (!location) break;
     const nextUrl = new URL(location, url);
     if (nextUrl.origin !== originalUrl.origin) throw new Error("Ozon returned an unsafe redirect");
-    cookie = parseSetCookie(response.headers.get("set-cookie")) || cookie;
+    cookie = collectApiCookies(response.headers, originalUrl.origin) || cookie;
     url = nextUrl;
   }
 
