@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=pickup-list-1">
+  <link rel="stylesheet" href="./styles.css?v=checkout-thanks-1">
 </head>
 <body>
   <div id="app" v-cloak>
@@ -162,13 +162,10 @@
 
     <main v-else class="success-shell">
       <section class="success-card">
-        <div class="success-mark">✓</div>
-        <p class="eyebrow">Платёж отправлен</p>
-        <h1>Проверяем<br><em>подтверждение оплаты</em></h1>
-        <p>Заказ передан на сверку. Мы сопоставим его с оплатой в Prodamus по телефону и e-mail, после чего закрепим экземпляр. После передачи календаря в Ozon появятся данные для отслеживания.</p>
+        <h1>Спасибо<br><em>за предзаказ</em></h1>
+        <p>После отправки календаря вы сможете отслеживать доставку в Ozon.</p>
         <div class="success-details">
-          <div><span>Номер заказа</span><strong>{{ orderNumber || 'Найдём по данным оплаты' }}</strong></div>
-          <div><span>Статус</span><strong>На сверке</strong></div>
+          <div v-if="orderNumber"><span>Номер заказа</span><strong>{{ orderNumber }}</strong></div>
           <div><span>Сумма заказа</span><strong>{{ money(total) }}</strong></div>
         </div>
         <a class="return-button" href="../index.html">Вернуться на KIVAI</a>

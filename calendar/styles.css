@@ -288,7 +288,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .success-card { width: min(720px, 100%); padding: clamp(36px, 7vw, 76px); border: 1px solid var(--line); background: var(--cream); text-align: center; box-shadow: var(--shadow); }
 .success-mark { width: 54px; height: 54px; margin: 0 auto 25px; display: grid; place-items: center; border-radius: 50%; background: var(--wine); color: var(--cream); font-size: 22px; }
 .success-card > p:not(.eyebrow) { max-width: 560px; margin: 26px auto; font-size: 13px; line-height: 1.8; color: var(--ink-muted); }
-.success-details { margin: 32px 0; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.success-details { margin: 32px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .success-details div { padding: 18px 10px; display: flex; flex-direction: column; gap: 8px; }
 .success-details span { font-size: 9px; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-muted); }
 .success-details strong { font-size: 12px; line-height: 1.5; font-weight: 500; }
