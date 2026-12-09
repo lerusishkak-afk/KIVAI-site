@@ -2,7 +2,7 @@
   const { createApp, nextTick } = Vue;
   const query = new URLSearchParams(window.location.search);
   const isDemo = query.get("demo") === "1" || ["localhost", "127.0.0.1"].includes(window.location.hostname);
-  const apiBase = window.KIVAI_API_BASE || (isDemo ? "http://localhost:3000" : "https://api.kivaiprod.ru");
+  const apiBase = window.KIVAI_API_BASE || (isDemo ? "http://localhost:3000" : "https://lerusishkak-afk-kivai-site-a193.twc1.net");
   const paymentLink = "https://link.payform.ru/?paymentLinkId=432cf1ce-ac0c-474f-aa58-3b1f947ebdfb";
   const pendingOrderKey = "kivaiCalendarPendingOrder";
   const legalDocuments = Object.freeze({

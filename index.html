@@ -32,7 +32,7 @@ nav.scrolled{background:rgba(255,251,240,.95);backdrop-filter:blur(14px);box-sha
 .hero-title{font-family:'Cormorant Garamond',serif;font-size:clamp(3.2rem,8.5vw,7.5rem);font-weight:300;line-height:.92;letter-spacing:-.02em;animation:fadeUp 1s .15s ease both;}
 .hero-title em{font-style:italic;color:var(--cr);}
 .hero-sub{max-width:400px;font-size:.84rem;line-height:1.9;color:var(--mu);margin-top:2rem;animation:fadeUp 1s .3s ease both;}
-.hero-cta{display:flex;align-items:center;gap:2rem;margin-top:2.5rem;animation:fadeUp 1s .45s ease both;}
+.hero-cta{display:flex;align-items:center;gap:2rem;flex-wrap:wrap;margin-top:2.5rem;animation:fadeUp 1s .45s ease both;}
 .btn-p{display:inline-block;padding:.85rem 2rem;background:var(--cr);color:var(--cm);text-decoration:none;font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;transition:background .25s,transform .2s;}
 .btn-p:hover{background:var(--cd);transform:translateY(-2px);}
 .btn-g{display:inline-flex;align-items:center;gap:.4rem;text-decoration:none;font-size:.68rem;letter-spacing:.18em;text-transform:uppercase;color:var(--mu);transition:color .2s;}
@@ -127,7 +127,9 @@ footer{padding:4rem 3rem 2rem;border-top:1px solid rgba(83,22,29,.1);}
 
 @media(max-width:768px){
   nav{padding:1.1rem 1.5rem;}
-  .nav-links{display:none;}
+  .nav-links{display:flex;gap:0;}
+  .nav-links li:not(.nav-calendar){display:none;}
+  .nav-calendar a{display:block;padding:.6rem .8rem;border:1px solid rgba(83,22,29,.25);font-size:.6rem;letter-spacing:.12em;}
   .hero{padding:0 1.5rem 3.5rem;}
   .hero-wm{display:none;}
   .section,.svc-section,.storm-section,.tg-section,.ct-section{padding:5rem 1.5rem;}
@@ -158,7 +160,7 @@ footer{padding:4rem 3rem 2rem;border-top:1px solid rgba(83,22,29,.1);}
     <li><a href="#about" data-ru="О нас" data-en="About">О нас</a></li>
     <li><a href="#services" data-ru="Услуги" data-en="Services">Услуги</a></li>
     <li><a href="#stormborn" data-ru="StormBorn" data-en="StormBorn">StormBorn</a></li>
-    <li><a href="./calendar/index.html" data-ru="Календарь" data-en="Calendar">Календарь</a></li>
+    <li class="nav-calendar"><a href="./calendar/" data-ru="Календарь" data-en="Calendar">Календарь</a></li>
     <li><a href="#contact" data-ru="Контакт" data-en="Contact">Контакт</a></li>
     <li><button class="lang-btn" id="langBtn" onclick="toggleLang()">EN</button></li>
   </ul>
@@ -178,6 +180,7 @@ footer{padding:4rem 3rem 2rem;border-top:1px solid rgba(83,22,29,.1);}
   <p class="hero-sub" data-ru="Мы создаём визуальные образы на стыке искусственного интеллекта и художественного видения. Ваш бренд — наш холст." data-en="We craft visuals at the intersection of artificial intelligence and artistic vision. Your brand is our canvas.">Мы создаём визуальные образы на стыке искусственного интеллекта и художественного видения. Ваш бренд — наш холст.</p>
   <div class="hero-cta">
     <a href="https://t.me/kivai_prod?direct" target="_blank" class="btn-p" data-ru="Обсудить проект" data-en="Start a project">Обсудить проект</a>
+    <a href="./calendar/" class="btn-p" data-ru="Календарь StormBorn 2027" data-en="StormBorn 2027 calendar">Календарь StormBorn 2027</a>
     <a href="#stormborn" class="btn-g" data-ru="Сериал StormBorn" data-en="StormBorn series">Сериал StormBorn</a>
   </div>
   <div class="scroll-line" aria-hidden="true"></div>
