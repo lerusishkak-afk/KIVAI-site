@@ -80,7 +80,13 @@ export async function callOzon(path, body, extraHeaders = {}) {
   }
 
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(`Ozon API ${path} failed (${response.status})`);
+  if (!response.ok) {
+    const error = new Error(`Ozon API ${path} failed (${response.status})`);
+    // Keep credentials and request data out of logs; expose only provider diagnostics.
+    error.providerCode = data.code ?? data.error?.code;
+    error.providerMessage = String(data.message ?? data.error?.message ?? "").slice(0, 1000);
+    throw error;
+  }
   return data;
 }
 
