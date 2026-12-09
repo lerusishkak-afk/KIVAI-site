@@ -8,7 +8,8 @@ import { execFile } from "node:child_process";
 const targets = [
   { hostname: "xapi.ozon.ru", path: "/oauth/token" },
   { hostname: "api-delivery.ozon.ru", path: "/v1/delivery-point/list" },
-  { hostname: "s3.twcstorage.ru", path: "/", control: true }
+  { hostname: "s3.twcstorage.ru", path: "/", control: true },
+  { hostname: "nodejs.org", path: "/", control: true }
 ];
 let cached = null;
 let pending = null;
