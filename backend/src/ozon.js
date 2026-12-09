@@ -219,7 +219,19 @@ export async function fetchOzonPickupPoints() {
   ]));
   // The live API enforces 100 IDs, despite the published schema allowing 1000.
   const batches = chunk(listed.map(item => Number(item.delivery_point_id)).filter(Number.isFinite), 100);
-  const details = [];
+  const points = [];
+
+  function compactPoint(point) {
+    const id = String(point.delivery_point_id ?? "");
+    const lat = Number(point.coordinates?.latitude);
+    const lng = Number(point.coordinates?.longitude);
+    const address = String(point.full_address || "").trim();
+    if (!id || !point.is_active || !address || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    const shipmentMethodIds = shipmentMethods.get(id) || [];
+    if (!shipmentMethodIds.length) return null;
+    return { id, address, city: "", schedule: formatSchedule(point.schedule), lat, lng,
+      type: point.type || "pvz", shipmentMethodIds, restrictions: point.restrictions || null };
+  }
 
   for (let offset = 0; offset < batches.length; offset += 4) {
     const group = batches.slice(offset, offset + 4);
@@ -227,28 +239,12 @@ export async function fetchOzonPickupPoints() {
       delivery_point_ids: deliveryPointIds
     })));
     for (const payload of payloads) {
-      details.push(...(Array.isArray(payload.delivery_points) ? payload.delivery_points : []));
+      for (const point of payload.delivery_points || []) {
+        const compact = compactPoint(point);
+        if (compact) points.push(compact);
+      }
     }
   }
-
-  const points = details.map(point => {
-    const id = String(point.delivery_point_id ?? "");
-    const lat = Number(point.coordinates?.latitude);
-    const lng = Number(point.coordinates?.longitude);
-    const address = String(point.full_address || "").trim();
-    if (!id || !point.is_active || !address || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    return {
-      id,
-      address,
-      city: "",
-      schedule: formatSchedule(point.schedule),
-      lat,
-      lng,
-      type: point.type || "pvz",
-      shipmentMethodIds: shipmentMethods.get(id) || [],
-      restrictions: point.restrictions || null
-    };
-  }).filter(point => point && point.shipmentMethodIds.length);
 
   if (!points.length) throw new Error("Ozon pickup-point info returned no usable points");
   return points;
