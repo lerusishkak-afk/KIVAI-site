@@ -11,15 +11,20 @@
   const csvNotice = byId("csv-notice");
 
   async function api(path, options = {}) {
-    const response = await fetch(`${apiBase}${path}`, {
+    let response;
+    try { response = await fetch(`${apiBase}${path}`, {
       ...options,
+      signal: AbortSignal.timeout(45_000),
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${state.token}`,
         ...(options.headers || {})
       }
-    });
-    const data = await response.json().catch(() => ({}));
+    }); } catch (error) {
+      throw new Error("Не удалось получить ответ сервера. Выбранный файл остаётся в этой вкладке. Повторите действие через минуту; если ошибка сохранится, пришлите CSV для проверки.");
+    }
+    if (response.status === 413) throw new Error("Файл слишком большой. В Prodamus оставьте только оплаченные заказы календаря и выгрузите CSV ещё раз.");
+    const data = await response.json().catch(() => { throw new Error("Сервер вернул некорректный ответ. Повторите действие через минуту."); });
     if (!response.ok) throw new Error(data.message || `Ошибка ${response.status}`);
     return data;
   }
@@ -62,12 +67,12 @@
       const canDeliver = order.status === "paid" && !order.ozonOrderNumber;
       const canCancel = !["delivery_created", "cancelled"].includes(order.status);
       return `<tr>
-        <td><input class="delivery-select" type="checkbox" value="${escapeHtml(order.number)}" ${canDeliver ? "" : "disabled"}></td>
-        <td><strong>${escapeHtml(order.number)}</strong><span>${new Date(order.createdAt).toLocaleString("ru-RU")}</span></td>
-        <td><strong>${escapeHtml(order.customerName)}</strong><span>${escapeHtml(order.customerEmail)}</span><span>${escapeHtml(order.customerPhone)}</span></td>
-        <td><strong>${escapeHtml(order.pickupPoint?.address || "")}</strong><span>${escapeHtml(order.pickupPoint?.schedule || "")}</span></td>
-        <td><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span>${order.ozonOrderNumber ? `<span>№ ${escapeHtml(order.ozonOrderNumber)}</span>` : ""}</td>
-        <td><div class="row-actions">${canCancel ? `<button type="button" data-cancel="${escapeHtml(order.number)}">Отменить</button>` : ""}</div></td>
+        <td data-label="Выбрать"><input class="delivery-select" aria-label="Выбрать заказ ${escapeHtml(order.number)}" type="checkbox" value="${escapeHtml(order.number)}" ${canDeliver ? "" : "disabled"}></td>
+        <td data-label="Заказ"><strong>${escapeHtml(order.number)}</strong><span>${new Date(order.createdAt).toLocaleString("ru-RU")}</span></td>
+        <td data-label="Покупатель"><strong>${escapeHtml(order.customerName)}</strong><span>${escapeHtml(order.customerEmail)}</span><span>${escapeHtml(order.customerPhone)}</span></td>
+        <td data-label="ПВЗ"><strong>${escapeHtml(order.pickupPoint?.address || "")}</strong><span>${escapeHtml(order.pickupPoint?.schedule || "")}</span></td>
+        <td data-label="Статус"><span class="status ${escapeHtml(order.status)}">${escapeHtml(statusLabel(order.status))}</span>${order.ozonOrderNumber ? `<span>№ ${escapeHtml(order.ozonOrderNumber)}</span>` : ""}${["pending_payment", "awaiting_review", "expired"].includes(order.status) ? "<span>Сначала подтвердите оплату на шаге 1.</span>" : ""}</td>
+        <td data-label="Действия"><div class="row-actions">${canCancel ? `<button type="button" data-cancel="${escapeHtml(order.number)}">Отменить</button>` : ""}</div></td>
       </tr>`;
     }).join("");
     updateDeliveryButton();
@@ -96,11 +101,10 @@
   }
 
   async function decodeCsv(file) {
+    if (file.size > 2 * 1024 * 1024) throw new Error("CSV больше 2 МБ. Выгрузите только оплаченные заказы календаря за нужный период.");
     const buffer = await file.arrayBuffer();
-    const utf8 = new TextDecoder("utf-8").decode(buffer);
-    const cp1251 = new TextDecoder("windows-1251").decode(buffer);
-    const score = text => (text.match(/[А-Яа-яЁё]/g) || []).length - (text.match(/�/g) || []).length * 20;
-    return score(cp1251) > score(utf8) ? cp1251 : utf8;
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buffer); }
+    catch (_) { return new TextDecoder("windows-1251").decode(buffer); }
   }
 
   byId("auth-form").addEventListener("submit", async event => {
@@ -127,31 +131,47 @@
   byId("refresh-orders").addEventListener("click", loadOrders);
   byId("csv-file").addEventListener("change", async event => {
     const file = event.target.files?.[0];
-    state.csv = file ? await decodeCsv(file) : "";
+    state.csv = "";
     state.preview = null;
-    byId("preview-csv").disabled = !state.csv;
+    byId("preview-csv").disabled = true;
     byId("apply-csv").disabled = true;
     byId("reconcile-result").innerHTML = "";
-    setNotice(csvNotice, file ? `Выбран файл: ${file.name}` : "");
+    try {
+      state.csv = file ? await decodeCsv(file) : "";
+      byId("preview-csv").disabled = !state.csv;
+      setNotice(csvNotice, file ? `Файл выбран (${Math.ceil(file.size / 1024)} КБ). Нажмите «Проверить файл».` : "");
+    } catch (error) { setNotice(csvNotice, error.message, "error"); }
   });
 
   byId("preview-csv").addEventListener("click", async () => {
+    state.preview = null;
+    byId("apply-csv").disabled = true;
+    byId("preview-csv").disabled = true;
+    byId("preview-csv").textContent = "Проверяем…";
+    byId("reconcile-result").innerHTML = "";
+    setNotice(csvNotice, "Сопоставляем CSV с заказами…");
     try {
       state.preview = await api("/api/admin/reconcile/preview", { method: "POST", body: JSON.stringify({ csv: state.csv }) });
       renderPreview();
     } catch (error) {
       setNotice(csvNotice, error.message, "error");
+    } finally {
+      byId("preview-csv").disabled = !state.csv;
+      byId("preview-csv").textContent = "Проверить файл";
     }
   });
 
   byId("apply-csv").addEventListener("click", async () => {
     if (!state.preview?.matches?.length || !confirm(`Подтвердить ${state.preview.matches.length} оплат?`)) return;
+    byId("apply-csv").disabled = true;
     try {
       const result = await api("/api/admin/reconcile/apply", { method: "POST", body: JSON.stringify({ csv: state.csv }) });
       setNotice(csvNotice, `Подтверждено оплат: ${result.confirmed.length}.`, "success");
       await loadOrders();
     } catch (error) {
       setNotice(csvNotice, error.message, "error");
+    } finally {
+      byId("apply-csv").disabled = !state.preview?.matches?.length;
     }
   });
 

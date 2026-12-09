@@ -36,7 +36,7 @@ button:disabled { opacity: .42; cursor: not-allowed; }
 .metric strong { display: block; margin-top: 10px; font-family: "Cormorant Garamond", serif; font-size: 34px; font-weight: 500; }
 .panel { margin-top: 26px; padding: clamp(22px, 3vw, 34px); border: 1px solid var(--line); }
 .file-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-.file-row input { flex: 1 1 320px; padding-top: 11px; }
+.file-row input { flex: 1 1 100%; width: 100%; min-width: 0; max-width: 100%; padding-top: 11px; font-size: 11px; overflow: hidden; }
 .notice { margin-top: 18px; padding: 13px 15px; border-left: 2px solid var(--wine); background: rgba(83,22,29,.05); font-size: 11px; line-height: 1.55; }
 .notice.error { border-color: var(--red); color: var(--red); }
 .notice.success { border-color: var(--green); color: var(--green); }
@@ -61,4 +61,15 @@ td span { color: var(--muted); }
   .metric:nth-child(2) { border-right: 0; }
   .metric:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
   .dashboard-head, .panel-head { flex-direction: column; }
+  .panel, .panel-head > div { min-width: 0; }
+  .file-row button, .panel-head > button { width: 100%; white-space: normal; padding: 12px; line-height: 1.6; }
+  .result-row { grid-template-columns: 1fr; gap: 5px; overflow-wrap: anywhere; }
+  .table-wrap { overflow: visible; }
+  table, tbody, tr, td { display: block; min-width: 0; width: 100%; }
+  thead { display: none; }
+  tr { margin-bottom: 16px; border: 1px solid var(--line); padding: 12px; }
+  td { padding: 9px 0; overflow-wrap: anywhere; }
+  td::before { content: attr(data-label); display: block; margin-bottom: 5px; font-size: 8px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  td:last-child { border-bottom: 0; }
+  .row-actions { justify-content: flex-start; }
 }

@@ -40,3 +40,15 @@ test("does not treat an unpaid calendar order as a payment", () => {
   assert.equal(result.ignored.length, 1);
 });
 
+test("rejects negative and missing payment statuses", () => {
+  for (const status of ["Не оплачен", "unpaid", "Оплачен, возвращён", ""]) {
+    const csv = `Номер заказа;Продукт;Сумма;Почта;Статус\nPD-4;Календарь с доставкой;2300;anna@example.ru;${status}`;
+    assert.equal(reconcileProdamusCsv(csv, orders).matches.length, 0);
+  }
+});
+
+test("does not confirm payment without an amount", () => {
+  const csv = "Номер заказа;Продукт;Почта;Статус\nPD-5;Календарь с доставкой;anna@example.ru;Оплачен";
+  assert.equal(reconcileProdamusCsv(csv, orders).matches.length, 0);
+});
+

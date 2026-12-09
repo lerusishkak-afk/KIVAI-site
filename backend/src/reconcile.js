@@ -1,4 +1,4 @@
-const PAID_STATUS = /(оплачен|успеш|paid|success|completed|заверш)/i;
+const PAID_STATUS = /^(оплачен[ао]?|paid|success(?:ful)?|completed|успешно|заверш[её]н[ао]?)$/i;
 const CALENDAR_PRODUCT = /календар[ья]|stormborn/i;
 
 const normalizeHeader = value => String(value || "")
@@ -95,9 +95,9 @@ export function parseCsv(text) {
 
 function findValue(values, patterns) {
   const entries = Object.entries(values);
-  for (const [header, value] of entries) {
-    const normalized = normalizeHeader(header);
-    if (patterns.some(pattern => normalized.includes(pattern))) return String(value || "").trim();
+  for (const pattern of patterns) {
+    const entry = entries.find(([header]) => normalizeHeader(header).includes(pattern));
+    if (entry) return String(entry[1] || "").trim();
   }
   return "";
 }
@@ -147,11 +147,11 @@ export function reconcileProdamusCsv(csvText, orders) {
       ignored.push({ ...details, reason: "Другой продукт" });
       continue;
     }
-    if (details.status && !PAID_STATUS.test(details.status)) {
+    if (!PAID_STATUS.test(details.status)) {
       ignored.push({ ...details, reason: "Платёж не завершён" });
       continue;
     }
-    if (details.amount !== null && details.amount !== 2300) {
+    if (details.amount !== 2300) {
       ignored.push({ ...details, reason: "Сумма не равна 2 300 ₽" });
       continue;
     }
