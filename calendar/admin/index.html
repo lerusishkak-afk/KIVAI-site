@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=csv-review-2">
+  <link rel="stylesheet" href="./styles.css?v=delivery-result-3">
 </head>
 <body>
   <header class="topbar">
@@ -65,6 +65,8 @@
           </div>
           <button id="create-deliveries" type="button" class="primary" disabled>Создать для выбранных</button>
         </div>
+        <div id="delivery-notice" class="notice" role="status" hidden></div>
+        <div id="delivery-result" class="reconcile-result" aria-live="polite"></div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -84,6 +86,6 @@
     </section>
   </main>
 
-  <script src="./app.js?v=csv-review-2"></script>
+  <script src="./app.js?v=delivery-result-3"></script>
 </body>
 </html>

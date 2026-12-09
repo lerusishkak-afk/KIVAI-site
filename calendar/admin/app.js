@@ -2,7 +2,7 @@
   const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
   const apiBase = window.KIVAI_API_BASE || (isLocal ? "http://localhost:3000" : "https://lerusishkak-afk-kivai-site-a193.twc1.net");
   const tokenKey = "kivaiCalendarAdminToken";
-  const state = { token: sessionStorage.getItem(tokenKey) || "", orders: [], csv: "", preview: null };
+  const state = { token: sessionStorage.getItem(tokenKey) || "", orders: [], csv: "", preview: null, deliveryBusy: false };
 
   const byId = id => document.getElementById(id);
   const authPanel = byId("auth-panel");
@@ -85,7 +85,7 @@
   }
 
   function updateDeliveryButton() {
-    byId("create-deliveries").disabled = !document.querySelector(".delivery-select:checked");
+    byId("create-deliveries").disabled = state.deliveryBusy || !document.querySelector(".delivery-select:checked");
   }
 
   function renderPreview() {
@@ -182,13 +182,21 @@
   byId("create-deliveries").addEventListener("click", async () => {
     const orderNumbers = [...document.querySelectorAll(".delivery-select:checked")].map(input => input.value);
     if (!orderNumbers.length || !confirm(`Создать ${orderNumbers.length} отправлений Ozon?`)) return;
+    state.deliveryBusy = true;
+    updateDeliveryButton();
+    byId("delivery-result").innerHTML = "";
+    setNotice(byId("delivery-notice"), "Отправляем запрос в Ozon…");
     try {
       const result = await api("/api/admin/deliveries/create", { method: "POST", body: JSON.stringify({ order_numbers: orderNumbers }) });
       const failed = result.results.filter(item => !item.ok);
-      alert(failed.length ? `Создано: ${result.results.length - failed.length}. Ошибок: ${failed.length}.` : `Создано отправлений: ${result.results.length}.`);
+      setNotice(byId("delivery-notice"), `Создано: ${result.results.length - failed.length}. Ошибок: ${failed.length}.`, failed.length ? "error" : "success");
+      byId("delivery-result").innerHTML = result.results.map(item => `<div class="result-row"><strong>${escapeHtml(item.order_number)}</strong><span>${escapeHtml(item.ok ? `Заказ Ozon: ${item.ozon_order_number}` : item.message || "Ozon не вернул описание ошибки")}</span><span>${item.ok ? "Создан" : "Не создан"}</span></div>`).join("");
       await loadOrders();
     } catch (error) {
-      alert(error.message);
+      setNotice(byId("delivery-notice"), `${error.message} Если запрос оборвался, проверьте кабинет Ozon перед повтором.`, "error");
+    } finally {
+      state.deliveryBusy = false;
+      updateDeliveryButton();
     }
   });
 

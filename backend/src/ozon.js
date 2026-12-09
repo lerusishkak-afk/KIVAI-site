@@ -13,6 +13,16 @@ export function ozonConfigured() {
   return Boolean(config.ozon.clientId && config.ozon.clientSecret);
 }
 
+export function describeOzonError(error) {
+  if (["TimeoutError", "AbortError"].includes(error?.name)
+    || ["UND_ERR_CONNECT_TIMEOUT", "ETIMEDOUT", "ECONNRESET"].includes(error?.cause?.code)) {
+    return "Не удалось получить ответ Ozon: соединение прервалось или истекло время ожидания. Проверьте кабинет Ozon перед повторной попыткой.";
+  }
+  const message = error?.message || "Не удалось создать доставку";
+  const details = [error?.providerCode, error?.providerMessage].filter(Boolean).join(": ");
+  return details ? `${message}. Ответ Ozon: ${details}` : message;
+}
+
 export async function getOzonToken() {
   if (!ozonConfigured()) throw new Error("Ozon API credentials are not configured");
   const now = Math.floor(Date.now() / 1000);
@@ -291,7 +301,10 @@ export async function checkoutOzonOrder(order) {
   });
   const result = Array.isArray(payload.results) ? payload.results.find(item => Number(item.request_id) === 1) : null;
   if (!result?.posting || result.error) {
-    throw new Error(`Ozon checkout failed${result?.error?.message ? `: ${result.error.message}` : ""}`);
+    const error = new Error("Ozon не подтвердил расчёт доставки для заказа");
+    error.providerCode = result?.error?.code;
+    error.providerMessage = result?.error?.message;
+    throw error;
   }
   return { posting, checkout: result.posting };
 }

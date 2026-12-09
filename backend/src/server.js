@@ -7,7 +7,7 @@ import { config, isProduction } from "./config.js";
 import { buildPaymentUrl, prodamusConfigured, prodamusWebhookConfigured, verifyProdamusPayload } from "./prodamus.js";
 import { reconcileProdamusCsv } from "./reconcile.js";
 import { orderSchema } from "./validation.js";
-import { checkOzonClient, createOzonOrder, fetchOzonPickupPoints, ozonConfigured } from "./ozon.js";
+import { checkOzonClient, createOzonOrder, describeOzonError, fetchOzonPickupPoints, ozonConfigured } from "./ozon.js";
 import {
   SoldOutError,
   cancelOrder,
@@ -219,7 +219,7 @@ app.post("/api/admin/deliveries/create", requireAdmin, async (request, response,
         await markOrderDeliveryCreated(orderNumber, delivery);
         results.push({ order_number: orderNumber, ok: true, ozon_order_number: delivery.order_number });
       } catch (error) {
-        results.push({ order_number: orderNumber, ok: false, message: error.message || "Не удалось создать доставку" });
+        results.push({ order_number: orderNumber, ok: false, message: describeOzonError(error) });
       }
     }
     response.json({ results });
