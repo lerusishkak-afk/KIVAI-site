@@ -12,7 +12,7 @@ export const config = Object.freeze({
   databaseUrl: process.env.DATABASE_URL || "",
   productPrice: numberFromEnv("PRODUCT_PRICE", 2000),
   deliveryPrice: numberFromEnv("DELIVERY_PRICE", 300),
-  saleLimit: numberFromEnv("SALE_LIMIT", 142),
+  saleLimit: numberFromEnv("SALE_LIMIT", 145),
   ozon: {
     clientId: process.env.OZON_CLIENT_ID || "",
     clientSecret: process.env.OZON_CLIENT_SECRET || "",

@@ -44,7 +44,7 @@
       return {
         productPrice: 2000,
         deliveryPrice: 300,
-        remaining: 142,
+        remaining: 145,
         form: {
           quantity: 1,
           name: "",
@@ -55,6 +55,8 @@
         errors: {},
         submitError: "",
         submitting: false,
+        phoneChecking: false,
+        phoneVerified: false,
         pickupModal: false,
         pointQuery: "Санкт-Петербург",
         pickupPoints: [],
@@ -105,6 +107,14 @@
       clearError(key) {
         if (this.errors[key]) delete this.errors[key];
         this.submitError = "";
+      },
+
+      handlePhoneInput() {
+        this.clearError("phone");
+        this.phoneVerified = false;
+        this.selectedPoint = null;
+        this.pendingPoint = null;
+        this.pickupPoints = [];
       },
 
       validate() {
@@ -161,6 +171,36 @@
       },
 
       async openPickupModal() {
+        const digits = this.form.phone.replace(/\D/g, "");
+        if (digits.length < 10 || digits.length > 12) {
+          this.errors.phone = "Введите номер телефона, привязанный к вашему аккаунту Ozon";
+          return;
+        }
+
+        if (!isDemo && !this.phoneVerified) {
+          this.phoneChecking = true;
+          try {
+            const response = await fetch(`${apiBase}/api/delivery/check`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ phone: this.form.phone }),
+              signal: AbortSignal.timeout(10_000)
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.message || "Не удалось проверить номер в Ozon");
+            if (!data.can_be_delivered) {
+              this.errors.phone = "Ozon не нашёл аккаунт с этим номером. Укажите номер, привязанный к Ozon";
+              return;
+            }
+            this.phoneVerified = true;
+          } catch (error) {
+            this.errors.phone = error.message || "Не удалось проверить номер в Ozon";
+            return;
+          } finally {
+            this.phoneChecking = false;
+          }
+        }
+
         this.pickupModal = true;
         this.pendingPoint = this.selectedPoint;
         document.body.style.overflow = "hidden";

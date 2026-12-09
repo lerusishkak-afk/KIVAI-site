@@ -7,6 +7,7 @@ import { config, isProduction } from "./config.js";
 import { countReservedCalendars, initializeDatabase, pool } from "./db.js";
 import { buildPaymentUrl, prodamusConfigured } from "./prodamus.js";
 import { orderSchema } from "./validation.js";
+import { checkOzonClient, ozonConfigured } from "./ozon.js";
 
 const app = express();
 
@@ -28,6 +29,20 @@ app.get("/api/public-config", async (_request, response, next) => {
       delivery_price: config.deliveryPrice,
       remaining: Math.max(0, config.saleLimit - reserved)
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/delivery/check", rateLimit({ windowMs: 10 * 60_000, limit: 20 }), async (request, response, next) => {
+  try {
+    if (!ozonConfigured()) return response.status(503).json({ message: "Проверка Ozon ещё не подключена." });
+    const phone = String(request.body?.phone || "").trim();
+    if (phone.replace(/\D/g, "").length < 10) {
+      return response.status(400).json({ message: "Укажите номер телефона, привязанный к Ozon." });
+    }
+    const canBeDelivered = await checkOzonClient(phone);
+    response.json({ can_be_delivered: canBeDelivered });
   } catch (error) {
     next(error);
   }
@@ -68,6 +83,11 @@ app.post("/api/orders", rateLimit({ windowMs: 10 * 60_000, limit: 12 }), async (
     const parsed = orderSchema.safeParse(request.body);
     if (!parsed.success) return response.status(400).json({ message: "Проверьте данные заказа." });
     const input = parsed.data;
+    if (!ozonConfigured()) return response.status(503).json({ message: "Доставка Ozon ещё не подключена." });
+    const canBeDelivered = await checkOzonClient(input.customer.phone);
+    if (!canBeDelivered) {
+      return response.status(400).json({ message: "Укажите номер телефона, привязанный к аккаунту Ozon." });
+    }
     const id = crypto.randomUUID();
     const number = `KIVAI-${Date.now().toString(36).toUpperCase()}-${crypto.randomInt(100, 999)}`;
     const productAmount = config.productPrice * input.quantity;

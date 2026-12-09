@@ -58,3 +58,26 @@ export async function callOzon(path, body) {
   return data;
 }
 
+export function normalizeOzonPhone(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (digits.length === 10) return `+7${digits}`;
+  if (digits.length === 11 && digits.startsWith("8")) return `+7${digits.slice(1)}`;
+  if (digits.length >= 11 && digits.length <= 15) return `+${digits}`;
+  throw new Error("Invalid customer phone number");
+}
+
+export async function checkOzonClient(phone) {
+  const data = await callOzon("/v1/delivery/check-client", {
+    phone_number: normalizeOzonPhone(phone)
+  });
+  const canBeDelivered = data.can_be_delivered
+    ?? data.is_possible
+    ?? data.result?.can_be_delivered
+    ?? data.result?.is_possible;
+
+  if (typeof canBeDelivered !== "boolean") {
+    throw new Error("Ozon client check returned an unexpected response");
+  }
+  return canBeDelivered;
+}
+
