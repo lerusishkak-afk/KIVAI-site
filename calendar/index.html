@@ -139,7 +139,7 @@
               <span>{{ submitting ? 'Оформляем предзаказ…' : 'Оплатить предзаказ' }}</span>
               <strong v-if="!submitting">{{ money(total) }}</strong>
             </button>
-            <p class="pay-note">В Prodamus заказ отобразится одной позицией «Календарь с доставкой» на 2 300 ₽. Оплата закрепляет за вами один экземпляр.</p>
+            <p class="pay-note">В Prodamus заказ отобразится одной позицией «Календарь с доставкой» на 2 300 ₽. Укажите там тот же телефон и e-mail — по ним мы подтвердим оплату и закрепим экземпляр.</p>
             </form>
           </template>
         </div>
@@ -151,11 +151,11 @@
         <div class="success-mark">✓</div>
         <p class="eyebrow">Платёж отправлен</p>
         <h1>Проверяем<br><em>подтверждение оплаты</em></h1>
-        <p>Сам переход на эту страницу ещё не означает, что платёж завершён. Как только Prodamus подтвердит оплату, экземпляр будет закреплён за вами. После передачи календаря в Ozon мы направим данные для отслеживания.</p>
+        <p>Заказ передан на сверку. Мы сопоставим его с оплатой в Prodamus по телефону и e-mail, после чего закрепим экземпляр. После передачи календаря в Ozon появятся данные для отслеживания.</p>
         <div class="success-details">
-          <div><span>Номер заказа</span><strong>{{ orderNumber }}</strong></div>
-          <div><span>Статус</span><strong>Оплата проверяется</strong></div>
-          <div><span>Оплачено</span><strong>{{ money(total) }}</strong></div>
+          <div><span>Номер заказа</span><strong>{{ orderNumber || 'Найдём по данным оплаты' }}</strong></div>
+          <div><span>Статус</span><strong>На сверке</strong></div>
+          <div><span>Сумма заказа</span><strong>{{ money(total) }}</strong></div>
         </div>
         <a class="return-button" href="../index.html">Вернуться на KIVAI</a>
       </section>

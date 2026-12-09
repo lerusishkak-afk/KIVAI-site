@@ -99,11 +99,20 @@ function freshState() {
 
 function isReserved(summary, now = Date.now()) {
   if (!summary) return false;
-  if (["paid", "delivery_created", "ready_for_shipping", "shipped"].includes(summary.status)) return true;
+  if (["awaiting_review", "paid", "delivery_created", "ready_for_shipping", "shipped"].includes(summary.status)) return true;
   if (summary.status !== "pending_payment") return false;
   const createdAt = Date.parse(summary.createdAt || "");
   return Number.isFinite(createdAt)
     && createdAt > now - config.reservationMinutes * 60_000;
+}
+
+function stateSummary(order, orderKey) {
+  return {
+    status: order.status,
+    createdAt: order.createdAt,
+    quantity: Number(order.quantity) || 1,
+    orderKey
+  };
 }
 
 function normalizeState(value) {
@@ -178,7 +187,9 @@ export async function initializeStorage() {
 export async function countReservedCalendars() {
   if (!client) return 0;
   const state = await readState();
-  return Object.values(state.orders).filter(order => isReserved(order)).length;
+  return Object.values(state.orders)
+    .filter(order => isReserved(order))
+    .reduce((total, order) => total + (Number(order.quantity) || 1), 0);
 }
 
 export async function createOrderRecord(order) {
@@ -193,7 +204,9 @@ export async function createOrderRecord(order) {
       }
     }
 
-    const reserved = Object.values(state.orders).filter(summary => isReserved(summary, now)).length;
+    const reserved = Object.values(state.orders)
+      .filter(summary => isReserved(summary, now))
+      .reduce((total, summary) => total + (Number(summary.quantity) || 1), 0);
     if (reserved + order.quantity > config.saleLimit) throw new SoldOutError();
 
     const storedOrder = {
@@ -206,11 +219,7 @@ export async function createOrderRecord(order) {
     const orderKey = `${ORDER_PREFIX}${order.number}.json`;
     await putJson(orderKey, storedOrder, { IfNoneMatch: "*" });
 
-    state.orders[order.number] = {
-      status: storedOrder.status,
-      createdAt: storedOrder.createdAt,
-      orderKey
-    };
+    state.orders[order.number] = stateSummary(storedOrder, orderKey);
 
     try {
       await writeState(state);
@@ -230,13 +239,39 @@ export async function getOrder(orderNumber) {
   return getJson(`${ORDER_PREFIX}${orderNumber}.json`, null);
 }
 
+export async function listOrders() {
+  const keys = await listOrderKeys();
+  const orders = (await Promise.all(keys.map(key => getJson(key, null)))).filter(Boolean);
+  return orders.sort((left, right) => Date.parse(right.createdAt || 0) - Date.parse(left.createdAt || 0));
+}
+
+export async function markOrderAwaitingReview(orderNumber) {
+  return withStockLock(async () => {
+    const orderKey = `${ORDER_PREFIX}${orderNumber}.json`;
+    const order = await getJson(orderKey, null);
+    if (!order) return null;
+
+    if (["pending_payment", "expired"].includes(order.status)) {
+      order.status = "awaiting_review";
+      order.paymentReturnedAt = order.paymentReturnedAt || new Date().toISOString();
+      order.updatedAt = new Date().toISOString();
+      await putJson(orderKey, order);
+    }
+
+    const state = await readState();
+    state.orders[orderNumber] = stateSummary(order, orderKey);
+    await writeState(state);
+    return order;
+  });
+}
+
 export async function markOrderPaid(orderNumber, paymentId = null) {
   return withStockLock(async () => {
     const orderKey = `${ORDER_PREFIX}${orderNumber}.json`;
     const order = await getJson(orderKey, null);
     if (!order) return null;
 
-    if (order.status === "pending_payment") {
+    if (!["paid", "delivery_created", "ready_for_shipping", "shipped"].includes(order.status)) {
       order.status = "paid";
       order.paymentId = paymentId || order.paymentId || null;
       order.paidAt = order.paidAt || new Date().toISOString();
@@ -245,11 +280,28 @@ export async function markOrderPaid(orderNumber, paymentId = null) {
     }
 
     const state = await readState();
-    state.orders[orderNumber] = {
-      status: order.status,
-      createdAt: order.createdAt,
-      orderKey
-    };
+    state.orders[orderNumber] = stateSummary(order, orderKey);
+    await writeState(state);
+    return order;
+  });
+}
+
+export async function cancelOrder(orderNumber) {
+  return withStockLock(async () => {
+    const orderKey = `${ORDER_PREFIX}${orderNumber}.json`;
+    const order = await getJson(orderKey, null);
+    if (!order) return null;
+    if (["delivery_created", "ready_for_shipping", "shipped"].includes(order.status)) {
+      throw new Error("Заказ уже передан в доставку и не может быть отменён здесь.");
+    }
+
+    order.status = "cancelled";
+    order.cancelledAt = order.cancelledAt || new Date().toISOString();
+    order.updatedAt = new Date().toISOString();
+    await putJson(orderKey, order);
+
+    const state = await readState();
+    state.orders[orderNumber] = stateSummary(order, orderKey);
     await writeState(state);
     return order;
   });
@@ -268,11 +320,7 @@ export async function markOrderDeliveryCreated(orderNumber, delivery) {
     await putJson(orderKey, order);
 
     const state = await readState();
-    state.orders[orderNumber] = {
-      status: order.status,
-      createdAt: order.createdAt,
-      orderKey
-    };
+    state.orders[orderNumber] = stateSummary(order, orderKey);
     await writeState(state);
     return order;
   });

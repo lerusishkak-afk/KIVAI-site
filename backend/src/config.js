@@ -12,7 +12,8 @@ export const config = Object.freeze({
   productPrice: numberFromEnv("PRODUCT_PRICE", 2000),
   deliveryPrice: numberFromEnv("DELIVERY_PRICE", 300),
   saleLimit: numberFromEnv("SALE_LIMIT", 145),
-  reservationMinutes: numberFromEnv("RESERVATION_MINUTES", 30),
+  reservationMinutes: numberFromEnv("RESERVATION_MINUTES", 1440),
+  adminToken: process.env.ADMIN_TOKEN || "",
   parcel: {
     lengthMm: numberFromEnv("PARCEL_LENGTH_MM", 250),
     widthMm: numberFromEnv("PARCEL_WIDTH_MM", 200),

@@ -4,6 +4,7 @@
   const isDemo = query.get("demo") === "1" || ["localhost", "127.0.0.1"].includes(window.location.hostname);
   const apiBase = window.KIVAI_API_BASE || (isDemo ? "http://localhost:3000" : "https://api.kivaiprod.ru");
   const paymentLink = "https://link.payform.ru/?paymentLinkId=432cf1ce-ac0c-474f-aa58-3b1f947ebdfb";
+  const pendingOrderKey = "kivaiCalendarPendingOrder";
   const legalDocuments = Object.freeze({
     offer: "https://pub-8fa2e55045004430af6f3b7ac04d394c.r2.dev/KIVAI_%D1%83%D0%BD%D0%B8%D0%B2%D0%B5%D1%80%D1%81%D0%B0%D0%BB%D1%8C%D0%BD%D0%B0%D1%8F_%D0%BF%D1%83%D0%B1%D0%BB%D0%B8%D1%87%D0%BD%D0%B0%D1%8F_%D0%BE%D1%84%D0%B5%D1%80%D1%82%D0%B0.pdf",
     terms: "https://pub-8fa2e55045004430af6f3b7ac04d394c.r2.dev/%D0%9F%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8C%D1%81%D0%BA%D0%BE%D0%B5_%D1%81%D0%BE%D0%B3%D0%BB%D0%B0%D1%88%D0%B5%D0%BD%D0%B8%D0%B5.pdf",
@@ -78,7 +79,7 @@
         map: null,
         markers: [],
         success: query.get("payment") === "success",
-        orderNumber: query.get("order") || "KIVAI-DEMO"
+        orderNumber: query.get("order") || window.localStorage.getItem(pendingOrderKey) || ""
       };
     },
 
@@ -97,6 +98,7 @@
     async mounted() {
       document.addEventListener("keydown", this.handleEscape);
       await this.refreshPublicConfig();
+      if (this.success) await this.notifyPaymentReturn();
       this.stockTimer = window.setInterval(() => this.refreshPublicConfig(), 15_000);
     },
 
@@ -123,6 +125,20 @@
 
       money(value) {
         return `${new Intl.NumberFormat("ru-RU").format(value)} ₽`;
+      },
+
+      async notifyPaymentReturn() {
+        if (isDemo || !/^KIVAI-[A-Z0-9-]{8,}$/i.test(this.orderNumber)) return;
+        try {
+          await fetch(`${apiBase}/api/orders/${encodeURIComponent(this.orderNumber)}/payment-returned`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}",
+            signal: AbortSignal.timeout(6000)
+          });
+        } catch (_) {
+          // Manual reconciliation in the admin panel remains the source of truth.
+        }
       },
 
       clearError(key) {
@@ -204,6 +220,7 @@
           if (response.status === 409 && data.sold_out) this.remaining = 0;
           if (!response.ok) throw new Error(data.message || "Не удалось создать заказ. Попробуйте ещё раз.");
           if (!data.payment_url) throw new Error("Платёжная ссылка пока не получена.");
+          window.localStorage.setItem(pendingOrderKey, data.order_number);
           window.location.assign(data.payment_url);
         } catch (error) {
           this.submitError = error.message || "Не удалось связаться с сервером.";

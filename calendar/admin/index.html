@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#53161d">
+  <title>KIVAI · заказы календаря</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../">KIVAI <small>calendar desk</small></a>
+    <button id="logout" class="link-button" type="button" hidden>Выйти</button>
+  </header>
+
+  <main>
+    <section id="auth-panel" class="auth-card">
+      <p class="eyebrow">Закрытый раздел</p>
+      <h1>Заказы календаря</h1>
+      <p>Пароль хранится только до закрытия вкладки.</p>
+      <form id="auth-form">
+        <input id="admin-token" type="password" autocomplete="current-password" placeholder="Пароль администратора" required>
+        <button type="submit">Открыть заказы</button>
+      </form>
+      <div id="auth-error" class="notice error" hidden></div>
+    </section>
+
+    <section id="dashboard" hidden>
+      <div class="dashboard-head">
+        <div>
+          <p class="eyebrow">StormBorn · 2027</p>
+          <h1>Сверка оплат и доставка</h1>
+        </div>
+        <button id="refresh-orders" type="button" class="secondary">Обновить</button>
+      </div>
+
+      <div id="metrics" class="metrics"></div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Шаг 1</p>
+            <h2>Загрузить CSV из Prodamus</h2>
+          </div>
+        </div>
+        <p class="muted">В Prodamus откройте «Заказы», отфильтруйте продукт «Календарь с доставкой» и статус «Оплачен», затем скачайте CSV.</p>
+        <div class="file-row">
+          <input id="csv-file" type="file" accept=".csv,text/csv">
+          <button id="preview-csv" type="button" disabled>Проверить файл</button>
+          <button id="apply-csv" type="button" class="primary" disabled>Подтвердить найденные оплаты</button>
+        </div>
+        <div id="csv-notice" class="notice" hidden></div>
+        <div id="reconcile-result" class="reconcile-result"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Шаг 2</p>
+            <h2>Создать отправления Ozon</h2>
+          </div>
+          <button id="create-deliveries" type="button" class="primary" disabled>Создать для выбранных</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th></th>
+                <th>Заказ</th>
+                <th>Покупатель</th>
+                <th>ПВЗ</th>
+                <th>Статус</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="orders-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>

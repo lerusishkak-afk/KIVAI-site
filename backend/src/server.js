@@ -5,15 +5,19 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { config, isProduction } from "./config.js";
 import { buildPaymentUrl, prodamusConfigured, prodamusWebhookConfigured, verifyProdamusPayload } from "./prodamus.js";
+import { reconcileProdamusCsv } from "./reconcile.js";
 import { orderSchema } from "./validation.js";
 import { checkOzonClient, createOzonOrder, fetchOzonPickupPoints, ozonConfigured } from "./ozon.js";
 import {
   SoldOutError,
+  cancelOrder,
   countReservedCalendars,
   createOrderRecord,
   findPickupPoint,
   getOrder,
   initializeStorage,
+  listOrders,
+  markOrderAwaitingReview,
   markOrderDeliveryCreated,
   markOrderPaid,
   replacePickupPoints,
@@ -26,8 +30,23 @@ const app = express();
 app.set("trust proxy", 1);
 app.use(helmet());
 app.use(cors({ origin: [config.publicSiteUrl, "http://localhost:8080"], methods: ["GET", "POST"] }));
-app.use(express.json({ limit: "64kb" }));
+app.use(express.json({ limit: "3mb" }));
 app.use(rateLimit({ windowMs: 60_000, limit: 90, standardHeaders: "draft-8", legacyHeaders: false }));
+
+function safeTokenEqual(left, right) {
+  const leftBuffer = Buffer.from(String(left || ""));
+  const rightBuffer = Buffer.from(String(right || ""));
+  return leftBuffer.length === rightBuffer.length && crypto.timingSafeEqual(leftBuffer, rightBuffer);
+}
+
+function requireAdmin(request, response, next) {
+  if (!config.adminToken) return response.status(503).json({ message: "Админ-доступ ещё не настроен." });
+  const token = String(request.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!safeTokenEqual(token, config.adminToken)) return response.status(401).json({ message: "Неверный пароль." });
+  next();
+}
+
+const validOrderNumber = value => /^KIVAI-[A-Z0-9-]{8,}$/i.test(String(value || ""));
 
 app.get("/health", (_request, response) => {
   response.json({ ok: true, service: "kivai-calendar-api" });
@@ -131,6 +150,101 @@ app.post("/api/orders", rateLimit({ windowMs: 10 * 60_000, limit: 12 }), async (
   }
 });
 
+app.post("/api/orders/:orderNumber/payment-returned", rateLimit({ windowMs: 10 * 60_000, limit: 20 }), async (request, response, next) => {
+  try {
+    const orderNumber = String(request.params.orderNumber || "").trim();
+    if (!validOrderNumber(orderNumber)) return response.status(400).json({ message: "Неверный номер заказа." });
+    const order = await markOrderAwaitingReview(orderNumber);
+    if (!order) return response.status(404).json({ message: "Заказ не найден." });
+    response.json({ order_number: order.number, status: order.status });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/admin/orders", requireAdmin, async (_request, response, next) => {
+  try {
+    const orders = await listOrders();
+    response.json({ orders });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/admin/reconcile/preview", requireAdmin, async (request, response, next) => {
+  try {
+    const csvText = String(request.body?.csv || "");
+    if (!csvText.trim()) return response.status(400).json({ message: "Выберите CSV из Prodamus." });
+    const orders = await listOrders();
+    response.json(reconcileProdamusCsv(csvText, orders));
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/admin/reconcile/apply", requireAdmin, async (request, response, next) => {
+  try {
+    const csvText = String(request.body?.csv || "");
+    if (!csvText.trim()) return response.status(400).json({ message: "Выберите CSV из Prodamus." });
+    const orders = await listOrders();
+    const reconciliation = reconcileProdamusCsv(csvText, orders);
+    const confirmed = [];
+
+    for (const match of reconciliation.matches) {
+      const order = await markOrderPaid(match.orderNumber, match.paymentId);
+      if (order) confirmed.push({ order_number: order.number, status: order.status });
+    }
+
+    response.json({ ...reconciliation, confirmed });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/admin/deliveries/create", requireAdmin, async (request, response, next) => {
+  try {
+    if (!ozonConfigured()) return response.status(503).json({ message: "Ozon API ещё не подключён." });
+    const orderNumbers = Array.from(new Set(Array.isArray(request.body?.order_numbers) ? request.body.order_numbers : []))
+      .map(value => String(value || "").trim())
+      .filter(validOrderNumber)
+      .slice(0, 25);
+    if (!orderNumbers.length) return response.status(400).json({ message: "Не выбраны оплаченные заказы." });
+
+    const results = [];
+    for (const orderNumber of orderNumbers) {
+      try {
+        const order = await getOrder(orderNumber);
+        if (!order) throw new Error("Заказ не найден");
+        if (order.ozonOrderNumber) {
+          results.push({ order_number: orderNumber, ok: true, ozon_order_number: order.ozonOrderNumber, existing: true });
+          continue;
+        }
+        if (order.status !== "paid") throw new Error("Оплата ещё не подтверждена");
+        const delivery = await createOzonOrder(order);
+        await markOrderDeliveryCreated(orderNumber, delivery);
+        results.push({ order_number: orderNumber, ok: true, ozon_order_number: delivery.order_number });
+      } catch (error) {
+        results.push({ order_number: orderNumber, ok: false, message: error.message || "Не удалось создать доставку" });
+      }
+    }
+    response.json({ results });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/admin/orders/:orderNumber/cancel", requireAdmin, async (request, response, next) => {
+  try {
+    const orderNumber = String(request.params.orderNumber || "").trim();
+    if (!validOrderNumber(orderNumber)) return response.status(400).json({ message: "Неверный номер заказа." });
+    const order = await cancelOrder(orderNumber);
+    if (!order) return response.status(404).json({ message: "Заказ не найден." });
+    response.json({ order_number: order.number, status: order.status });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.post("/api/webhooks/prodamus", express.urlencoded({ extended: true }), async (request, response, next) => {
   try {
     if (!storageConfigured() || !prodamusWebhookConfigured()) return response.status(503).send("not configured");
@@ -141,7 +255,7 @@ app.post("/api/webhooks/prodamus", express.urlencoded({ extended: true }), async
     if (!orderNumber) return response.status(400).send("order_id is required");
 
     const order = await getOrder(orderNumber);
-    if (!order) return response.status(404).send("order not found");
+    if (!order) return response.status(200).send("ignored");
 
     const rawAmount = request.body?.order_sum ?? request.body?.sum ?? request.body?.payment_sum;
     if (rawAmount !== undefined && Number(rawAmount) !== Number(order.totalAmount)) {
