@@ -7,6 +7,7 @@ import { config, isProduction } from "./config.js";
 import { buildPaymentUrl, prodamusConfigured, prodamusWebhookConfigured, verifyProdamusPayload } from "./prodamus.js";
 import { reconcileProdamusCsv } from "./reconcile.js";
 import { orderSchema } from "./validation.js";
+import { getOzonConnectivity } from "./ozon-connectivity.js";
 import { checkOzonClient, createOzonOrder, describeOzonError, fetchOzonPickupPoints, ozonConfigured, validateShipmentCutoff } from "./ozon.js";
 import {
   SoldOutError,
@@ -51,6 +52,11 @@ const validOrderNumber = value => /^KIVAI-[A-Z0-9-]{8,}$/i.test(String(value || 
 
 app.get("/health", (_request, response) => {
   response.json({ ok: true, service: "kivai-calendar-api" });
+});
+
+app.get("/health/ozon-connectivity", async (_request, response, next) => {
+  try { response.json(await getOzonConnectivity()); }
+  catch (error) { next(error); }
 });
 
 app.get("/api/public-config", async (_request, response, next) => {
