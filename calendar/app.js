@@ -243,7 +243,7 @@
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ phone: this.form.phone }),
-              signal: AbortSignal.timeout(10_000)
+              signal: AbortSignal.timeout(35_000)
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(data.message || "Не удалось проверить номер в Ozon");
@@ -253,7 +253,9 @@
             }
             this.phoneVerified = true;
           } catch (error) {
-            this.errors.phone = error.message || "Не удалось проверить номер в Ozon";
+            this.errors.phone = ["TimeoutError", "AbortError", "TypeError"].includes(error.name)
+              ? "Проверка Ozon временно недоступна. Попробуйте ещё раз через минуту."
+              : error.message || "Не удалось проверить номер в Ozon";
             return;
           } finally {
             this.phoneChecking = false;

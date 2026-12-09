@@ -82,6 +82,7 @@ export async function callOzon(path, body, extraHeaders = {}) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(`Ozon API ${path} failed (${response.status})`);
+    error.status = response.status;
     // Keep credentials and request data out of logs; expose only provider diagnostics.
     error.providerCode = data.code ?? data.error?.code;
     error.providerMessage = String(data.message ?? data.error?.message ?? "").slice(0, 1000);
@@ -200,6 +201,20 @@ function formatSchedule(schedule) {
   return periods.length ? `Сегодня ${periods.join(", ")}` : "";
 }
 
+export async function fetchOzonPointDetails(ids) {
+  try {
+    return await callOzon("/v1/delivery-point/info", { delivery_point_ids: ids });
+  } catch (error) {
+    // Ozon's list can temporarily include deleted points. Exclude only the IDs
+    // explicitly reported missing, and retry the remaining requested points.
+    if (error.status !== 404 || !error.providerMessage?.includes("Не найдены пункты выдачи")) throw error;
+    const missing = new Set((error.providerMessage.match(/\d+/g) || []).map(String));
+    const remaining = ids.filter(id => !missing.has(String(id)));
+    if (remaining.length === ids.length) throw error;
+    return remaining.length ? fetchOzonPointDetails(remaining) : { delivery_points: [] };
+  }
+}
+
 export async function fetchOzonPickupPoints() {
   const listed = [];
   let cursor = null;
@@ -235,9 +250,7 @@ export async function fetchOzonPickupPoints() {
 
   for (let offset = 0; offset < batches.length; offset += 4) {
     const group = batches.slice(offset, offset + 4);
-    const payloads = await Promise.all(group.map(deliveryPointIds => callOzon("/v1/delivery-point/info", {
-      delivery_point_ids: deliveryPointIds
-    })));
+    const payloads = await Promise.all(group.map(fetchOzonPointDetails));
     for (const payload of payloads) {
       for (const point of payload.delivery_points || []) {
         const compact = compactPoint(point);
