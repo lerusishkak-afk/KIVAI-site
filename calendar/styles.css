@@ -92,89 +92,44 @@ button, a { -webkit-tap-highlight-color: transparent; }
   color: var(--ink-muted);
 }
 
-.calendar-stage {
-  width: min(540px, 84%);
-  aspect-ratio: 1.17;
-  margin: 56px auto 64px;
+.product-shot {
+  width: min(720px, 100%);
+  margin: 52px auto 58px;
   position: relative;
-  perspective: 1300px;
-}
-.calendar-cover, .calendar-page {
-  position: absolute;
-  inset: 3% 6% 6% 4%;
-  border-radius: 2px;
-  transform: rotate(-4.5deg) rotateY(-7deg);
-  transform-origin: left center;
-}
-.calendar-page { background: #e7dccb; border: 1px solid rgba(83, 22, 29, 0.1); }
-.calendar-page-one { transform: translate(22px, 20px) rotate(1deg); }
-.calendar-page-two { transform: translate(12px, 10px) rotate(-1.5deg); background: #f7f0e5; }
-.calendar-cover {
-  z-index: 3;
-  overflow: visible;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(28px, 4vw, 54px);
-  background:
-    radial-gradient(circle at 74% 22%, rgba(255,255,255,.13), transparent 22%),
-    linear-gradient(142deg, #6b2029 0%, #3b1117 64%, #260c10 100%);
+  z-index: 2;
+  border: 1px solid var(--line);
+  background: #d7cec4;
   box-shadow: var(--shadow);
-  color: var(--cream);
 }
-.calendar-cover::after {
+.product-shot::before {
   content: "";
   position: absolute;
-  inset: 0;
-  opacity: 0.2;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E");
+  inset: 14px;
+  z-index: 2;
+  border: 1px solid rgba(255, 251, 240, 0.48);
   pointer-events: none;
 }
-.calendar-shadow {
-  position: absolute;
-  z-index: 0;
-  left: 12%; right: 1%; bottom: -5%; height: 14%;
-  filter: blur(24px);
-  background: rgba(53, 16, 21, 0.27);
-  transform: rotate(-2deg);
+.product-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
 }
-.binding {
-  position: absolute;
-  z-index: 6;
-  left: 10%; right: 10%; top: -19px;
+.product-shot figcaption {
+  min-height: 44px;
+  padding: 0 15px;
   display: flex;
-  justify-content: space-around;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  border-top: 1px solid var(--line);
+  background: var(--cream);
+  color: var(--ink-muted);
+  font-size: 8px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
 }
-.binding i {
-  display: block;
-  width: 7px;
-  height: 38px;
-  border: 2px solid #d5c9b8;
-  border-radius: 8px;
-  box-shadow: 1px 2px 3px rgba(0,0,0,.2);
-}
-.cover-number {
-  position: absolute;
-  top: 11%; right: 8%;
-  font-family: "Cormorant Garamond", serif;
-  font-size: clamp(84px, 12vw, 168px);
-  font-style: italic;
-  line-height: 1;
-  opacity: 0.11;
-}
-.cover-copy { position: relative; z-index: 2; margin-top: auto; }
-.cover-copy span { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.28em; }
-.cover-copy strong {
-  display: block;
-  margin: 6px 0 10px;
-  font-family: "Cormorant Garamond", serif;
-  font-size: clamp(48px, 7vw, 96px);
-  font-weight: 400;
-  font-style: italic;
-  line-height: 0.83;
-}
-.cover-copy small, .cover-mark { font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.62; }
-.cover-mark { position: relative; z-index: 2; margin-top: 28px; padding-top: 18px; border-top: 1px solid rgba(255,251,240,.25); }
 
 .product-intro { max-width: 650px; position: relative; z-index: 2; }
 .eyebrow { margin: 0 0 12px; font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-muted); }
@@ -339,7 +294,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 1060px) {
   .checkout-shell { grid-template-columns: 1fr; }
   .product-column { border-right: 0; border-bottom: 1px solid var(--line); }
-  .calendar-stage { width: min(600px, 80%); }
+  .product-shot { width: min(720px, 100%); }
   .order-column { padding-top: 60px; padding-bottom: 70px; }
   .order-card { max-width: 720px; }
 }
@@ -349,8 +304,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .back-link { font-size: 9px; letter-spacing: .1em; }
   .checkout-shell { min-height: auto; }
   .product-column { padding: 32px 20px 48px; }
-  .calendar-stage { width: 96%; margin: 42px auto 52px; }
-  .calendar-cover { padding: 28px; }
+  .product-shot { width: 100%; margin: 36px auto 46px; }
+  .product-shot::before { inset: 8px; }
+  .product-shot figcaption { align-items: flex-start; flex-direction: column; gap: 4px; padding: 11px 12px; }
   .specs { grid-template-columns: 1fr; }
   .specs div { padding-bottom: 15px; border-bottom: 1px solid var(--line); }
   .order-column { padding: 32px 15px 48px; }
@@ -374,9 +330,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 
 @media (max-width: 430px) {
   .brand-main { font-size: 25px; }
-  .calendar-stage { aspect-ratio: 1.03; }
-  .binding i:nth-child(even) { display: none; }
-  .cover-copy strong { font-size: 48px; }
+  .product-shot img { aspect-ratio: 4 / 3; object-position: center; }
   .field-row { gap: 10px; }
   .stock-badge { white-space: normal; text-align: right; line-height: 1.4; }
 }
