@@ -22,6 +22,8 @@ export const config = Object.freeze({
   prodamus: {
     paymentUrl: process.env.PRODAMUS_PAYMENT_URL || "",
     secretKey: process.env.PRODAMUS_SECRET_KEY || "",
+    sys: process.env.PRODAMUS_SYS || "",
+    returnUrl: process.env.PRODAMUS_RETURN_URL || "https://kivaiprod.ru/calendar/",
     successUrl: process.env.PRODAMUS_SUCCESS_URL || "https://kivaiprod.ru/calendar/?payment=success",
     webhookUrl: process.env.PRODAMUS_WEBHOOK_URL || "https://api.kivaiprod.ru/api/webhooks/prodamus"
   }

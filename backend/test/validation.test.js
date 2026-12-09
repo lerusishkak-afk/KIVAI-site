@@ -16,7 +16,8 @@ const validOrder = {
     lat: 59.8973,
     lng: 30.3202
   },
-  consent: true
+  terms_accepted: true,
+  data_consent: true
 };
 
 test("accepts a complete calendar order", () => {
@@ -24,12 +25,17 @@ test("accepts a complete calendar order", () => {
   assert.equal(parsed.success, true);
 });
 
-test("rejects an order without consent", () => {
-  const parsed = orderSchema.safeParse({ ...validOrder, consent: false });
+test("rejects an order without accepted sale terms", () => {
+  const parsed = orderSchema.safeParse({ ...validOrder, terms_accepted: false });
   assert.equal(parsed.success, false);
 });
 
-test("limits one order to three calendars", () => {
-  const parsed = orderSchema.safeParse({ ...validOrder, quantity: 4 });
+test("rejects an order without personal-data consent", () => {
+  const parsed = orderSchema.safeParse({ ...validOrder, data_consent: false });
+  assert.equal(parsed.success, false);
+});
+
+test("limits one checkout to one calendar", () => {
+  const parsed = orderSchema.safeParse({ ...validOrder, quantity: 2 });
   assert.equal(parsed.success, false);
 });

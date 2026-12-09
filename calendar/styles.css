@@ -98,7 +98,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 }
 .product-intro h1 em, .success-card h1 em { font-weight: 400; }
 .product-copy { max-width: 620px; margin: 28px 0 0; font-size: 14px; line-height: 1.9; color: var(--ink-muted); }
-.specs { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); }
+.specs { margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1px solid var(--line); }
 .specs div { padding: 20px 20px 0 0; }
 .specs dt { margin-bottom: 7px; font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-muted); }
 .specs dd { margin: 0; font-family: "Cormorant Garamond", serif; font-size: 18px; }
@@ -121,10 +121,15 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .order-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .order-head h2, .modal-head h2 { margin: 0; font-family: "Cormorant Garamond", serif; font-size: 38px; font-weight: 500; }
 .stock-badge { padding: 8px 11px; border: 1px solid var(--line); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
-.price-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 30px 0; background: var(--line); border: 1px solid var(--line); }
+.price-row { display: grid; grid-template-columns: 1fr; gap: 1px; margin: 30px 0 16px; background: var(--line); border: 1px solid var(--line); }
 .price-row div { padding: 17px 18px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; background: var(--cream); }
-.price-row span, .field > span, .pickup-label, .total-preview > span { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-muted); }
+.price-row span, .field > span, .pickup-label { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-muted); }
 .price-row strong { font-family: "Cormorant Garamond", serif; font-size: 22px; font-weight: 500; white-space: nowrap; }
+
+.shipping-window { margin-bottom: 26px; padding: 15px 17px; display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; border-left: 2px solid var(--wine); background: rgba(83,22,29,.045); }
+.shipping-window span { font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-muted); }
+.shipping-window strong { justify-self: end; font-size: 11px; font-weight: 500; text-align: right; }
+.shipping-window small { grid-column: 1 / -1; color: var(--ink-muted); font-size: 9px; line-height: 1.6; }
 
 .order-form { display: flex; flex-direction: column; gap: 18px; }
 .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -147,14 +152,6 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .field.invalid input { border-color: #b4232f; }
 .field small, .field-error { color: #a51d2a; font-size: 10px; line-height: 1.4; }
 .field .field-hint { color: var(--ink-muted); line-height: 1.55; }
-.quantity-field { justify-content: space-between; }
-.stepper { height: 50px; display: grid; grid-template-columns: 44px 48px 44px; align-items: center; border: 1px solid var(--line); width: max-content; }
-.stepper button { width: 44px; height: 48px; border: 0; background: transparent; color: var(--wine); cursor: pointer; font-size: 20px; }
-.stepper button:disabled { opacity: .25; cursor: default; }
-.stepper output { text-align: center; font-weight: 500; }
-.total-preview { justify-content: space-between; padding: 0 0 6px; border-bottom: 1px solid var(--line); }
-.total-preview strong { font-family: "Cormorant Garamond", serif; font-size: 28px; font-weight: 500; }
-
 .pickup-block { display: flex; flex-direction: column; gap: 8px; }
 .pickup-button {
   width: 100%;
@@ -182,6 +179,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .pickup-arrow { justify-self: end; font-size: 20px; }
 
 .consent { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; font-size: 10px; line-height: 1.6; color: var(--ink-muted); }
+.consents { display: flex; flex-direction: column; gap: 12px; }
 .consent input { appearance: none; width: 17px; height: 17px; margin: 0; border: 1px solid var(--line); background: transparent; cursor: pointer; }
 .consent input:checked { background: var(--wine); box-shadow: inset 0 0 0 4px var(--cream); }
 .consent.invalid input { border-color: #b4232f; }

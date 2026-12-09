@@ -50,7 +50,8 @@
           name: "",
           phone: "",
           email: "",
-          consent: false
+          termsAccepted: false,
+          dataConsent: false
         },
         errors: {},
         submitError: "",
@@ -73,7 +74,7 @@
 
     computed: {
       total() {
-        return this.productPrice * this.form.quantity + this.deliveryPrice;
+        return this.productPrice + this.deliveryPrice;
       }
     },
 
@@ -100,10 +101,6 @@
         return `${new Intl.NumberFormat("ru-RU").format(value)} ₽`;
       },
 
-      changeQuantity(delta) {
-        this.form.quantity = Math.min(3, Math.max(1, this.form.quantity + delta));
-      },
-
       clearError(key) {
         if (this.errors[key]) delete this.errors[key];
         this.submitError = "";
@@ -124,7 +121,8 @@
         if (digits.length < 10 || digits.length > 12) errors.phone = "Проверьте номер телефона";
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email)) errors.email = "Проверьте e-mail";
         if (!this.selectedPoint) errors.pickupPoint = "Выберите пункт выдачи";
-        if (!this.form.consent) errors.consent = "Нужно принять условия";
+        if (!this.form.termsAccepted) errors.termsAccepted = "Нужно принять условия продажи";
+        if (!this.form.dataConsent) errors.dataConsent = "Нужно дать согласие на обработку данных";
         this.errors = errors;
         return Object.keys(errors).length === 0;
       },
@@ -154,9 +152,10 @@
                 phone: this.form.phone,
                 email: this.form.email
               },
-              quantity: this.form.quantity,
+              quantity: 1,
               pickup_point: this.selectedPoint,
-              consent: true
+              terms_accepted: true,
+              data_consent: true
             })
           });
           const data = await response.json().catch(() => ({}));

@@ -5,7 +5,7 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { config, isProduction } from "./config.js";
 import { countReservedCalendars, initializeDatabase, pool } from "./db.js";
-import { buildPaymentUrl, prodamusConfigured } from "./prodamus.js";
+import { buildPaymentUrl, prodamusConfigured, verifyProdamusPayload } from "./prodamus.js";
 import { orderSchema } from "./validation.js";
 import { checkOzonClient, ozonConfigured } from "./ozon.js";
 
@@ -124,10 +124,12 @@ app.post("/api/orders", rateLimit({ windowMs: 10 * 60_000, limit: 12 }), async (
     await client.query(`
       INSERT INTO orders (
         id, number, customer_name, customer_phone, customer_email, quantity,
-        product_amount, delivery_amount, total_amount, pickup_point_id, pickup_point_snapshot
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+        product_amount, delivery_amount, total_amount, pickup_point_id, pickup_point_snapshot,
+        legal_revision, terms_accepted_at, data_consent_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW(),NOW())
     `, [id, number, order.customerName, order.customerPhone, order.customerEmail, order.quantity,
-      productAmount, config.deliveryPrice, totalAmount, input.pickup_point.id, JSON.stringify(input.pickup_point)]);
+      productAmount, config.deliveryPrice, totalAmount, input.pickup_point.id,
+      JSON.stringify(input.pickup_point), "2026-12-09"]);
     await client.query("COMMIT");
 
     response.status(201).json({ order_number: number, payment_url: paymentUrl });
@@ -139,10 +141,41 @@ app.post("/api/orders", rateLimit({ windowMs: 10 * 60_000, limit: 12 }), async (
   }
 });
 
-app.post("/api/webhooks/prodamus", express.urlencoded({ extended: true }), async (_request, response) => {
-  // The exact webhook signature and paid-order transition will be enabled after
-  // the Prodamus account supplies its payment-page URL and secret key.
-  response.status(501).json({ message: "Prodamus webhook is not configured yet" });
+app.post("/api/webhooks/prodamus", express.urlencoded({ extended: true }), async (request, response, next) => {
+  try {
+    if (!pool || !prodamusConfigured()) return response.status(503).send("not configured");
+    const signature = request.get("Sign");
+    if (!verifyProdamusPayload(request.body, signature)) return response.status(400).send("invalid signature");
+
+    const orderNumber = String(request.body?.order_id || "").trim();
+    if (!orderNumber) return response.status(400).send("order_id is required");
+
+    const result = await pool.query(
+      "SELECT id, status, total_amount FROM orders WHERE number = $1 FOR UPDATE",
+      [orderNumber]
+    );
+    if (!result.rowCount) return response.status(404).send("order not found");
+    const order = result.rows[0];
+
+    const rawAmount = request.body?.order_sum ?? request.body?.sum ?? request.body?.payment_sum;
+    if (rawAmount !== undefined && Number(rawAmount) !== Number(order.total_amount)) {
+      return response.status(400).send("payment amount mismatch");
+    }
+
+    if (order.status === "pending_payment") {
+      const paymentId = request.body?.payment_id ?? request.body?.paymentId ?? null;
+      await pool.query(`
+        UPDATE orders
+        SET status = 'paid', prodamus_payment_id = COALESCE($2, prodamus_payment_id),
+            paid_at = COALESCE(paid_at, NOW()), updated_at = NOW()
+        WHERE id = $1
+      `, [order.id, paymentId ? String(paymentId) : null]);
+    }
+
+    response.status(200).send("success");
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.use((error, _request, response, _next) => {

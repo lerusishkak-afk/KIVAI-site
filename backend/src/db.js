@@ -37,7 +37,7 @@ export async function initializeDatabase() {
       customer_name TEXT NOT NULL,
       customer_phone TEXT NOT NULL,
       customer_email TEXT NOT NULL,
-      quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 3),
+      quantity INTEGER NOT NULL CHECK (quantity = 1),
       product_amount INTEGER NOT NULL,
       delivery_amount INTEGER NOT NULL,
       total_amount INTEGER NOT NULL,
@@ -46,6 +46,9 @@ export async function initializeDatabase() {
       prodamus_payment_id TEXT,
       ozon_order_id TEXT,
       ozon_posting_number TEXT,
+      legal_revision TEXT NOT NULL DEFAULT '2026-12-09',
+      terms_accepted_at TIMESTAMPTZ,
+      data_consent_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       paid_at TIMESTAMPTZ,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -53,6 +56,12 @@ export async function initializeDatabase() {
 
     CREATE INDEX IF NOT EXISTS orders_status_idx ON orders(status);
     CREATE INDEX IF NOT EXISTS orders_email_idx ON orders(customer_email);
+
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS legal_revision TEXT NOT NULL DEFAULT '2026-12-09';
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS data_consent_at TIMESTAMPTZ;
+    ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_quantity_check;
+    ALTER TABLE orders ADD CONSTRAINT orders_quantity_check CHECK (quantity = 1);
   `);
 }
 
