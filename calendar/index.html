@@ -86,7 +86,7 @@
               <label class="field" :class="{ invalid: errors.phone }">
                 <span>Телефон, привязанный к Ozon</span>
                 <input v-model="form.phone" type="tel" autocomplete="tel" inputmode="numeric" placeholder="+7 (___) ___-__-__" @focus="ensurePhonePrefix" @input="handlePhoneInput">
-                <small v-if="!errors.phone" class="field-hint">По этому номеру Ozon проверит возможность доставки и покажет доступные ПВЗ.</small>
+                <small v-if="!errors.phone" class="field-hint">Укажите номер вашего аккаунта Ozon — он понадобится для получения заказа.</small>
                 <small v-if="errors.phone">{{ errors.phone }}</small>
               </label>
               <label class="field" :class="{ invalid: errors.email }">
@@ -98,19 +98,15 @@
 
             <div class="pickup-block" :class="{ invalid: errors.pickupPoint }">
               <div class="pickup-label">Куда доставить</div>
-              <button type="button" class="pickup-button" @click="openPickupModal" :disabled="phoneChecking">
+              <button type="button" class="pickup-button" @click="openPickupModal">
                 <span class="pickup-pin" aria-hidden="true"></span>
                 <span v-if="selectedPoint" class="pickup-selected">
                   <strong>{{ selectedPoint.address }}</strong>
                   <small>{{ selectedPoint.schedule || 'Режим работы уточняется' }}</small>
                 </span>
-                <span v-else-if="phoneChecking" class="pickup-placeholder">
-                  <strong>Проверяем номер в Ozon</strong>
-                  <small>Это займёт несколько секунд</small>
-                </span>
                 <span v-else class="pickup-placeholder">
                   <strong>Выбрать пункт Ozon</strong>
-                  <small>Сначала проверим номер, затем покажем карту</small>
+                  <small>Найдите удобный пункт на карте или по адресу</small>
                 </span>
                 <span class="pickup-arrow">→</span>
               </button>

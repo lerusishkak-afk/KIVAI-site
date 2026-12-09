@@ -102,11 +102,6 @@ app.post("/api/orders", rateLimit({ windowMs: 10 * 60_000, limit: 12 }), async (
     if (!parsed.success) return response.status(400).json({ message: "Проверьте данные заказа." });
     const input = parsed.data;
     if (!ozonConfigured()) return response.status(503).json({ message: "Доставка Ozon ещё не подключена." });
-    const canBeDelivered = await checkOzonClient(input.customer.phone);
-    if (!canBeDelivered) {
-      return response.status(400).json({ message: "Укажите номер телефона, привязанный к аккаунту Ozon." });
-    }
-
     const savedPoint = findPickupPoint(input.pickup_point.id);
     if (!savedPoint) {
       return response.status(400).json({ message: "Выбранный пункт выдачи больше недоступен. Выберите другой." });

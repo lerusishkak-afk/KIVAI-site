@@ -64,8 +64,6 @@
         errors: {},
         submitError: "",
         submitting: false,
-        phoneChecking: false,
-        phoneVerified: false,
         pickupModal: false,
         pointQuery: "Санкт-Петербург",
         pickupPoints: [],
@@ -167,10 +165,6 @@
       handlePhoneInput(event) {
         this.form.phone = this.formatRussianPhone(event?.target?.value ?? this.form.phone);
         this.clearError("phone");
-        this.phoneVerified = false;
-        this.selectedPoint = null;
-        this.pendingPoint = null;
-        this.pickupPoints = [];
       },
 
       validate() {
@@ -230,38 +224,6 @@
       },
 
       async openPickupModal() {
-        const digits = this.form.phone.replace(/\D/g, "");
-        if (digits.length !== 11 || !digits.startsWith("7")) {
-          this.errors.phone = "Введите номер телефона, привязанный к вашему аккаунту Ozon";
-          return;
-        }
-
-        if (!isDemo && !this.phoneVerified) {
-          this.phoneChecking = true;
-          try {
-            const response = await fetch(`${apiBase}/api/delivery/check`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ phone: this.form.phone }),
-              signal: AbortSignal.timeout(35_000)
-            });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(data.message || "Не удалось проверить номер в Ozon");
-            if (!data.can_be_delivered) {
-              this.errors.phone = "Ozon не нашёл аккаунт с этим номером. Укажите номер, привязанный к Ozon";
-              return;
-            }
-            this.phoneVerified = true;
-          } catch (error) {
-            this.errors.phone = ["TimeoutError", "AbortError", "TypeError"].includes(error.name)
-              ? "Проверка Ozon временно недоступна. Попробуйте ещё раз через минуту."
-              : error.message || "Не удалось проверить номер в Ozon";
-            return;
-          } finally {
-            this.phoneChecking = false;
-          }
-        }
-
         this.pickupModal = true;
         this.pendingPoint = this.selectedPoint;
         document.body.style.overflow = "hidden";
