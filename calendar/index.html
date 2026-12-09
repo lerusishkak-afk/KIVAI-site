@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Предзаказ авторского календаря KIVAI с доставкой в пункты выдачи Ozon.">
+  <meta name="theme-color" content="#53161d">
+  <title>Календарь KIVAI — предзаказ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfQ3ynhMCqSgqxNf6JloqU0L0xGm8i/I=" crossorigin="">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app" v-cloak>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="KIVAI Production">
+        <span class="brand-main">KIVAI</span>
+        <span class="brand-side">prod<span></span></span>
+      </a>
+      <a class="back-link" href="/">Вернуться на сайт</a>
+    </header>
+
+    <main v-if="!success" class="checkout-shell">
+      <section class="product-column" aria-labelledby="product-title">
+        <div class="edition-line">
+          <span>Лимитированный тираж</span>
+          <span>2027</span>
+        </div>
+
+        <div class="calendar-stage" aria-label="Макет календаря KIVAI">
+          <div class="calendar-shadow"></div>
+          <article class="calendar-cover">
+            <div class="binding" aria-hidden="true">
+              <i v-for="n in 12" :key="n"></i>
+            </div>
+            <div class="cover-number">27</div>
+            <div class="cover-copy">
+              <span>KIVAI</span>
+              <strong>Calendar</strong>
+              <small>twelve cinematic stories</small>
+            </div>
+            <div class="cover-mark">AI visual edition</div>
+          </article>
+          <div class="calendar-page calendar-page-one"></div>
+          <div class="calendar-page calendar-page-two"></div>
+        </div>
+
+        <div class="product-intro">
+          <p class="eyebrow">Первый печатный выпуск KIVAI</p>
+          <h1 id="product-title">Календарь,<br><em>который остаётся</em></h1>
+          <p class="product-copy">Двенадцать авторских AI-историй в камерном формате A5. Плотная бумага, настольная подставка и ограниченный тираж — без допечатки.</p>
+          <dl class="specs">
+            <div><dt>Формат</dt><dd>A5, настольный</dd></div>
+            <div><dt>Тираж</dt><dd>142 экземпляра</dd></div>
+            <div><dt>Доставка</dt><dd>ПВЗ Ozon по России</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="order-column" aria-labelledby="order-title">
+        <div class="order-card">
+          <div class="order-head">
+            <div>
+              <p class="eyebrow">Платный предзаказ</p>
+              <h2 id="order-title">Оформление</h2>
+            </div>
+            <span class="stock-badge">Осталось {{ remaining }}</span>
+          </div>
+
+          <div class="price-row">
+            <div><span>Календарь</span><strong>{{ money(productPrice) }}</strong></div>
+            <div><span>Доставка</span><strong>{{ money(deliveryPrice) }}</strong></div>
+          </div>
+
+          <form class="order-form" @submit.prevent="submitOrder" novalidate>
+            <div class="field-row">
+              <label class="field quantity-field">
+                <span>Количество</span>
+                <div class="stepper">
+                  <button type="button" @click="changeQuantity(-1)" :disabled="form.quantity <= 1" aria-label="Уменьшить количество">−</button>
+                  <output>{{ form.quantity }}</output>
+                  <button type="button" @click="changeQuantity(1)" :disabled="form.quantity >= 3" aria-label="Увеличить количество">+</button>
+                </div>
+              </label>
+              <div class="field total-preview">
+                <span>Итого</span>
+                <strong>{{ money(total) }}</strong>
+              </div>
+            </div>
+
+            <label class="field" :class="{ invalid: errors.name }">
+              <span>Имя и фамилия</span>
+              <input v-model.trim="form.name" type="text" autocomplete="name" placeholder="Анна Смирнова" @input="clearError('name')">
+              <small v-if="errors.name">{{ errors.name }}</small>
+            </label>
+
+            <div class="field-row two-fields">
+              <label class="field" :class="{ invalid: errors.phone }">
+                <span>Телефон</span>
+                <input v-model.trim="form.phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+7 999 000-00-00" @input="clearError('phone')">
+                <small v-if="errors.phone">{{ errors.phone }}</small>
+              </label>
+              <label class="field" :class="{ invalid: errors.email }">
+                <span>E-mail</span>
+                <input v-model.trim="form.email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.ru" @input="clearError('email')">
+                <small v-if="errors.email">{{ errors.email }}</small>
+              </label>
+            </div>
+
+            <div class="pickup-block" :class="{ invalid: errors.pickupPoint }">
+              <div class="pickup-label">Пункт выдачи Ozon</div>
+              <button type="button" class="pickup-button" @click="openPickupModal">
+                <span class="pickup-pin" aria-hidden="true"></span>
+                <span v-if="selectedPoint" class="pickup-selected">
+                  <strong>{{ selectedPoint.address }}</strong>
+                  <small>{{ selectedPoint.schedule || 'Режим работы уточняется' }}</small>
+                </span>
+                <span v-else class="pickup-placeholder">
+                  <strong>Выбрать на карте</strong>
+                  <small>Покажем доступные пункты рядом</small>
+                </span>
+                <span class="pickup-arrow">→</span>
+              </button>
+              <small v-if="errors.pickupPoint" class="field-error">{{ errors.pickupPoint }}</small>
+            </div>
+
+            <label class="consent" :class="{ invalid: errors.consent }">
+              <input v-model="form.consent" type="checkbox" @change="clearError('consent')">
+              <span>Я принимаю <a href="/offer" target="_blank">условия продажи</a> и даю согласие на обработку данных для оплаты и доставки заказа.</span>
+            </label>
+            <small v-if="errors.consent" class="field-error consent-error">{{ errors.consent }}</small>
+
+            <div v-if="submitError" class="submit-error" role="alert">{{ submitError }}</div>
+
+            <button class="pay-button" type="submit" :disabled="submitting">
+              <span>{{ submitting ? 'Создаём заказ…' : 'Перейти к оплате' }}</span>
+              <strong v-if="!submitting">{{ money(total) }}</strong>
+            </button>
+            <p class="pay-note">После оплаты пришлём подтверждение на e-mail. Трек-номер Ozon появится после передачи заказа в доставку.</p>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <main v-else class="success-shell">
+      <section class="success-card">
+        <div class="success-mark">✓</div>
+        <p class="eyebrow">Заказ принят</p>
+        <h1>Календарь<br><em>уже ваш</em></h1>
+        <p>Подтверждение отправлено на <strong>{{ form.email }}</strong>. Когда посылка будет оформлена в Ozon, мы пришлём трек-номер отдельным письмом.</p>
+        <div class="success-details">
+          <div><span>Номер заказа</span><strong>{{ orderNumber }}</strong></div>
+          <div><span>Пункт выдачи</span><strong>{{ selectedPoint?.address }}</strong></div>
+          <div><span>Оплачено</span><strong>{{ money(total) }}</strong></div>
+        </div>
+        <a class="return-button" href="/">Вернуться на KIVAI</a>
+      </section>
+    </main>
+
+    <div v-if="pickupModal" class="modal-backdrop" @click.self="closePickupModal">
+      <section class="pickup-modal" role="dialog" aria-modal="true" aria-labelledby="pickup-title">
+        <header class="modal-head">
+          <div>
+            <p class="eyebrow">Доставка по России</p>
+            <h2 id="pickup-title">Выберите пункт Ozon</h2>
+          </div>
+          <button type="button" class="modal-close" @click="closePickupModal" aria-label="Закрыть">×</button>
+        </header>
+
+        <div class="pickup-search">
+          <input v-model.trim="pointQuery" type="search" placeholder="Город, улица или метро" @keyup.enter="searchPoints">
+          <button type="button" @click="searchPoints" :disabled="pointsLoading">{{ pointsLoading ? 'Ищем…' : 'Найти' }}</button>
+        </div>
+
+        <div v-if="pointNotice" class="point-notice">{{ pointNotice }}</div>
+
+        <div class="pickup-layout">
+          <div class="points-list" aria-live="polite">
+            <button v-for="point in pickupPoints" :key="point.id" type="button" class="point-card" :class="{ active: pendingPoint?.id === point.id }" @click="focusPoint(point)">
+              <strong>{{ point.address }}</strong>
+              <span>{{ point.schedule }}</span>
+              <small>{{ point.distance }}</small>
+            </button>
+            <div v-if="!pointsLoading && !pickupPoints.length" class="points-empty">Введите город или адрес — покажем ближайшие пункты.</div>
+          </div>
+          <div id="pickup-map" class="pickup-map" aria-label="Карта пунктов выдачи Ozon"></div>
+        </div>
+
+        <footer class="modal-footer">
+          <div>
+            <span>Выбранный пункт</span>
+            <strong>{{ pendingPoint?.address || 'Пока не выбран' }}</strong>
+          </div>
+          <button type="button" @click="confirmPickup" :disabled="!pendingPoint">Выбрать этот пункт</button>
+        </footer>
+      </section>
+    </div>
+
+    <footer class="site-footer">
+      <span>© 2026 KIVAI Production</span>
+      <span>Лимитированный выпуск · 142 экземпляра</span>
+    </footer>
+  </div>
+
+  <script src="https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="./app.js"></script>
+</body>
+</html>

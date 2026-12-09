@@ -1,0 +1,265 @@
+(() => {
+  const { createApp, nextTick } = Vue;
+  const query = new URLSearchParams(window.location.search);
+  const isDemo = query.get("demo") === "1" || ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  const apiBase = window.KIVAI_API_BASE || (isDemo ? "http://localhost:3000" : "https://api.kivaiprod.ru");
+
+  const DEMO_POINTS = [
+    {
+      id: "demo-spb-1",
+      address: "Санкт-Петербург, Московский проспект, 73к4",
+      schedule: "Ежедневно, 09:00–21:00",
+      distance: "340 м",
+      lat: 59.8973,
+      lng: 30.3202
+    },
+    {
+      id: "demo-spb-2",
+      address: "Санкт-Петербург, Заставская улица, 46к1",
+      schedule: "Ежедневно, 09:00–22:00",
+      distance: "620 м",
+      lat: 59.8921,
+      lng: 30.3171
+    },
+    {
+      id: "demo-spb-3",
+      address: "Санкт-Петербург, Киевская улица, 5к3",
+      schedule: "Ежедневно, 10:00–21:00",
+      distance: "810 м",
+      lat: 59.9032,
+      lng: 30.3129
+    },
+    {
+      id: "demo-spb-4",
+      address: "Санкт-Петербург, Варшавская улица, 6к2",
+      schedule: "Ежедневно, 09:00–21:00",
+      distance: "1,2 км",
+      lat: 59.8879,
+      lng: 30.3158
+    }
+  ];
+
+  createApp({
+    data() {
+      return {
+        productPrice: 2000,
+        deliveryPrice: 300,
+        remaining: 142,
+        form: {
+          quantity: 1,
+          name: "",
+          phone: "",
+          email: "",
+          consent: false
+        },
+        errors: {},
+        submitError: "",
+        submitting: false,
+        pickupModal: false,
+        pointQuery: "Санкт-Петербург",
+        pickupPoints: [],
+        selectedPoint: null,
+        pendingPoint: null,
+        pointsLoading: false,
+        pointNotice: "",
+        map: null,
+        markers: [],
+        success: query.get("payment") === "success",
+        orderNumber: query.get("order") || "KIVAI-DEMO"
+      };
+    },
+
+    computed: {
+      total() {
+        return this.productPrice * this.form.quantity + this.deliveryPrice;
+      }
+    },
+
+    async mounted() {
+      document.addEventListener("keydown", this.handleEscape);
+      try {
+        const response = await fetch(`${apiBase}/api/public-config`, { signal: AbortSignal.timeout(3500) });
+        if (!response.ok) return;
+        const data = await response.json();
+        this.productPrice = Number(data.product_price) || this.productPrice;
+        this.deliveryPrice = Number(data.delivery_price) || this.deliveryPrice;
+        this.remaining = Number.isFinite(Number(data.remaining)) ? Number(data.remaining) : this.remaining;
+      } catch (_) {
+        // The static preview remains usable while the protected backend is not deployed.
+      }
+    },
+
+    beforeUnmount() {
+      document.removeEventListener("keydown", this.handleEscape);
+    },
+
+    methods: {
+      money(value) {
+        return `${new Intl.NumberFormat("ru-RU").format(value)} ₽`;
+      },
+
+      changeQuantity(delta) {
+        this.form.quantity = Math.min(3, Math.max(1, this.form.quantity + delta));
+      },
+
+      clearError(key) {
+        if (this.errors[key]) delete this.errors[key];
+        this.submitError = "";
+      },
+
+      validate() {
+        const errors = {};
+        const digits = this.form.phone.replace(/\D/g, "");
+        if (this.form.name.length < 3) errors.name = "Укажите имя и фамилию";
+        if (digits.length < 10 || digits.length > 12) errors.phone = "Проверьте номер телефона";
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.email)) errors.email = "Проверьте e-mail";
+        if (!this.selectedPoint) errors.pickupPoint = "Выберите пункт выдачи";
+        if (!this.form.consent) errors.consent = "Нужно принять условия";
+        this.errors = errors;
+        return Object.keys(errors).length === 0;
+      },
+
+      async submitOrder() {
+        this.submitError = "";
+        if (!this.validate()) return;
+
+        if (isDemo) {
+          this.submitting = true;
+          await new Promise(resolve => setTimeout(resolve, 650));
+          this.orderNumber = `KIVAI-${String(Math.floor(Math.random() * 9000) + 1000)}`;
+          this.success = true;
+          this.submitting = false;
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+
+        this.submitting = true;
+        try {
+          const response = await fetch(`${apiBase}/api/orders`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              customer: {
+                name: this.form.name,
+                phone: this.form.phone,
+                email: this.form.email
+              },
+              quantity: this.form.quantity,
+              pickup_point: this.selectedPoint,
+              consent: true
+            })
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.message || "Не удалось создать заказ. Попробуйте ещё раз.");
+          if (!data.payment_url) throw new Error("Платёжная ссылка пока не получена.");
+          window.location.assign(data.payment_url);
+        } catch (error) {
+          this.submitError = error.message || "Не удалось связаться с сервером.";
+        } finally {
+          this.submitting = false;
+        }
+      },
+
+      async openPickupModal() {
+        this.pickupModal = true;
+        this.pendingPoint = this.selectedPoint;
+        document.body.style.overflow = "hidden";
+        await nextTick();
+        this.initMap();
+        if (!this.pickupPoints.length) await this.searchPoints();
+      },
+
+      closePickupModal() {
+        this.pickupModal = false;
+        document.body.style.overflow = "";
+      },
+
+      handleEscape(event) {
+        if (event.key === "Escape" && this.pickupModal) this.closePickupModal();
+      },
+
+      initMap() {
+        if (this.map || typeof L === "undefined") return;
+        this.map = L.map("pickup-map", { zoomControl: true, attributionControl: true }).setView([59.9343, 30.3351], 11);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
+          attribution: "© OpenStreetMap"
+        }).addTo(this.map);
+        setTimeout(() => this.map?.invalidateSize(), 80);
+      },
+
+      async searchPoints() {
+        this.pointsLoading = true;
+        this.pointNotice = "";
+        try {
+          const response = await fetch(`${apiBase}/api/pickup-points?q=${encodeURIComponent(this.pointQuery || "Санкт-Петербург")}`, {
+            signal: AbortSignal.timeout(8000)
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.message || "Не удалось загрузить пункты Ozon");
+          this.pickupPoints = Array.isArray(data.points) ? data.points : [];
+          if (!this.pickupPoints.length) this.pointNotice = "По этому запросу ничего не найдено. Попробуйте указать улицу или район.";
+        } catch (error) {
+          if (!isDemo) {
+            this.pickupPoints = [];
+            this.pointNotice = "Карта Ozon временно недоступна. Попробуйте повторить поиск через минуту.";
+          } else {
+            this.pickupPoints = DEMO_POINTS;
+            this.pointNotice = "Демонстрационные пункты. После подключения ключей здесь появятся актуальные ПВЗ Ozon.";
+          }
+        } finally {
+          this.pointsLoading = false;
+          await nextTick();
+          this.drawMarkers();
+        }
+      },
+
+      drawMarkers() {
+        if (!this.map || typeof L === "undefined") return;
+        this.markers.forEach(marker => marker.remove());
+        this.markers = [];
+        const bounds = [];
+        const icon = L.divIcon({
+          className: "",
+          html: '<div class="kivai-marker"><span></span></div>',
+          iconSize: [30, 30],
+          iconAnchor: [15, 28]
+        });
+
+        this.pickupPoints.forEach(point => {
+          const lat = Number(point.lat);
+          const lng = Number(point.lng);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+          const marker = L.marker([lat, lng], { icon }).addTo(this.map);
+          marker.bindPopup(`<strong>${this.escapeHtml(point.address)}</strong><br><small>${this.escapeHtml(point.schedule || "")}</small>`);
+          marker.on("click", () => { this.pendingPoint = point; });
+          this.markers.push(marker);
+          bounds.push([lat, lng]);
+        });
+
+        if (bounds.length === 1) this.map.setView(bounds[0], 15);
+        if (bounds.length > 1) this.map.fitBounds(bounds, { padding: [35, 35], maxZoom: 15 });
+      },
+
+      focusPoint(point) {
+        this.pendingPoint = point;
+        const lat = Number(point.lat);
+        const lng = Number(point.lng);
+        if (this.map && Number.isFinite(lat) && Number.isFinite(lng)) this.map.flyTo([lat, lng], 15, { duration: .45 });
+      },
+
+      confirmPickup() {
+        if (!this.pendingPoint) return;
+        this.selectedPoint = { ...this.pendingPoint };
+        this.clearError("pickupPoint");
+        this.closePickupModal();
+      },
+
+      escapeHtml(value) {
+        const node = document.createElement("div");
+        node.textContent = String(value || "");
+        return node.innerHTML;
+      }
+    }
+  }).mount("#app");
+})();
