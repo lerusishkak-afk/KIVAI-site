@@ -30,6 +30,41 @@ test("a stalled read is bounded and fails over without AbortSignal.timeout", asy
   assert.equal(await (await api.request("/api/pickup-points", { timeoutMs: 5 })).text(), "ok");
 });
 
+test("the deadline covers a stalled JSON body after successful headers", async () => {
+  let calls = 0;
+  const api = client(async (_url, options) => {
+    calls++;
+    if (calls > 1) return new Response('{"points":[{"id":"reachable"}]}');
+    return new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"points":['));
+        options.signal.addEventListener("abort", () => {
+          controller.error(new DOMException("body timed out", "AbortError"));
+        }, { once: true });
+      }
+    }));
+  });
+  const response = await api.request("/api/pickup-points", { timeoutMs: 20 });
+  assert.deepEqual(await response.json(), { points: [{ id: "reachable" }] });
+  assert.equal(calls, 2);
+});
+
+test("a lost checkout response body does not retry the checkout", async () => {
+  let calls = 0;
+  const api = client(async (_url, options) => {
+    calls++;
+    return new Response(new ReadableStream({
+      start(controller) {
+        options.signal.addEventListener("abort", () => {
+          controller.error(new DOMException("body timed out", "AbortError"));
+        }, { once: true });
+      }
+    }), { status: 201 });
+  });
+  await assert.rejects(api.request("/api/orders", { method: "POST", timeoutMs: 20 }), { name: "AbortError" });
+  assert.equal(calls, 1);
+});
+
 test("a checkout POST is sent exactly once after a lost response", async () => {
   let calls = 0;
   const api = client(async () => { calls++; throw new TypeError("response lost"); });

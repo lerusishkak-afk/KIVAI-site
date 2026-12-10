@@ -12,7 +12,12 @@
       signal?.addEventListener("abort", cancel, { once: true });
       const timer = setTimeout(cancel, timeoutMs);
       try {
-        return await fetchImpl(url, { ...requestOptions, signal: controller.signal });
+        const response = await fetchImpl(url, { ...requestOptions, signal: controller.signal });
+        // fetch resolves at the headers. Keep the deadline until the body has
+        // arrived too, otherwise a stalled mobile connection hangs in .json().
+        // Read a clone so callers keep the normal Response interface and body.
+        await response.clone().arrayBuffer();
+        return response;
       } finally {
         clearTimeout(timer);
         signal?.removeEventListener("abort", cancel);
