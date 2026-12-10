@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+  <title>KIVAI — тест оформления</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>.test-shell{max-width:760px;margin:40px auto;padding:0 20px}.test-shell h1{font-size:clamp(34px,7vw,60px)}.test-note{padding:18px;border:1px solid #d5c7bd;margin-bottom:24px;line-height:1.6}.test-status{font-size:14px;line-height:1.6;margin:16px 0}.test-shell .pay-button{margin-top:24px}.test-shell .dropdown-results{max-height:380px;overflow:auto}.test-shell .field{margin-bottom:20px}button{cursor:pointer}[hidden]{display:none!important}.test-id{display:block;font-size:12px;margin-top:8px}#selected{margin:12px 0;line-height:1.6}#notice{color:#8e2834}</style>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="/"><span class="brand-main">KIVAI</span><span class="brand-side">prod<span></span></span></a><a class="back-link" href="/calendar/">К календарю</a></header>
+  <main class="test-shell">
+    <h1>Проверка оформления</h1>
+    <p class="test-note">Тест новой формы. Оплаты нет, остаток календарей не меняется. После выбора пункта и заполнения данных откроется Яндекс Форма для подтверждения и сохранения заявки.</p>
+    <section class="order-card">
+      <p id="catalog-status" class="test-status" role="status">Загружаем официальный справочник ПВЗ Ozon…</p>
+      <button id="retry" type="button" class="dropdown-retry" hidden>Повторить загрузку</button>
+      <label class="field"><span>Город и адрес ПВЗ Ozon</span><input id="point-query" type="search" autocomplete="off" placeholder="Город, улица или адрес" disabled></label>
+      <div id="results" class="dropdown-results" role="listbox" aria-label="Пункты выдачи Ozon"></div>
+      <p id="selected" hidden></p>
+      <form id="request-form">
+        <label class="field"><span>Имя и фамилия</span><input id="name" name="name" autocomplete="name" required minlength="3" maxlength="120" placeholder="Анна Смирнова"></label>
+        <label class="field"><span>Телефон, привязанный к Ozon</span><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required placeholder="+7 (___) ___-__-__" maxlength="18"></label>
+        <label class="field"><span>E-mail</span><input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.ru"></label>
+        <p id="notice" role="alert"></p>
+        <button id="continue" class="pay-button" type="submit" disabled><span>Продолжить проверку</span><span>→</span></button>
+      </form>
+    </section>
+  </main>
+  <script src="../vendor/fflate-0.8.2.min.js"></script>
+  <script src="./catalog.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
