@@ -1,6 +1,6 @@
 (() => {
   const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-  const apiBase = window.KIVAI_API_BASE || (isLocal ? "http://localhost:3000" : "https://api-stage.kivaiprod.ru");
+  const apiBase = window.KIVAI_API_BASE || (isLocal ? "http://localhost:3000" : "https://api.kivaiprod.ru");
   const tokenKey = "kivaiCalendarAdminToken";
   const readToken = () => { try { return sessionStorage.getItem(tokenKey) || ""; } catch (_) { return ""; } };
   const saveToken = token => { try { token ? sessionStorage.setItem(tokenKey, token) : sessionStorage.removeItem(tokenKey); } catch (_) {} };
