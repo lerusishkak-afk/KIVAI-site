@@ -25,7 +25,9 @@
     }
 
     async function request(path, options = {}) {
-      const { timeoutMs = 8000, ...fetchOptions } = options;
+      // Mobile/VPN TLS establishment can exceed eight seconds even when the
+      // API is healthy. Bound the request, but allow a slow connection to finish.
+      const { timeoutMs = 30000, ...fetchOptions } = options;
       const method = String(fetchOptions.method || "GET").toUpperCase();
       // Retrying a checkout after a lost response could create another order.
       const candidates = ["GET", "HEAD"].includes(method)
