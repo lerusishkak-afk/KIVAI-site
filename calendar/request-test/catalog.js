@@ -63,6 +63,7 @@
   function formUrl({ customer, point, orderNumber, updatedAt }) {
     if (!point?.id || !point?.address || !/^KIVAI-TEST-[A-Z0-9-]+$/.test(orderNumber)) throw new Error("Invalid test order");
     const url = new URL("https://forms.yandex.ru/u/6b1abc4e974ab2861c643f99/");
+    url.searchParams.set("iframe", "1");
     for (const [key,value] of Object.entries({ customer_name:customer.name, customer_phone:customer.phone,
       customer_email:customer.email, pickup_id:point.id, pickup_address:point.address,
       order_number:orderNumber, catalog_updated_at:updatedAt })) url.searchParams.set(key, value);

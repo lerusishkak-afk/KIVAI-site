@@ -52,6 +52,7 @@ test("the hosted form receives the selected Ozon ID and complete address unchang
   const url = new URL(catalog.formUrl({ customer:{name:"Тест Проверки",phone:"+70000000000",email:"test@example.com"},
     point:selected, orderNumber:"KIVAI-TEST-ABC-123", updatedAt:"2026-12-10T12:00:00Z" }));
   assert.equal(url.origin,"https://forms.yandex.ru");
+  assert.equal(url.searchParams.get("iframe"),"1");
   assert.equal(url.searchParams.get("pickup_id"),selected.id);
   assert.equal(url.searchParams.get("pickup_address"),selected.address);
   assert.equal(url.searchParams.get("customer_phone"),"+70000000000");

@@ -45,9 +45,16 @@
     if(!/^\+7\d{10}$/.test($("phone").value)){$("notice").textContent="Введите российский номер телефона целиком.";return;}
     const orderNumber="KIVAI-TEST-"+(window.crypto.randomUUID?.()||`${Date.now().toString(36)}-${Math.random().toString(36).slice(2,12)}`).toUpperCase();
     const url=window.KivaiCatalog.formUrl({customer:{name:$("name").value.trim(),phone:$("phone").value,email:$("email").value.trim()},point:selected,orderNumber,updatedAt:catalog.updatedAt});
-    // The test only opens the hosted form. It cannot reserve a calendar, confirm
-    // a payment, or create an Ozon shipment. Saving occurs on Yandex's submit.
-    window.location.assign(url);
+    // Keep the buyer on KIVAI. The hosted form saves the request inside the
+    // iframe and displays its own durable-save confirmation there. No parent
+    // payment button is enabled based merely on a click or iframe load event.
+    $("request-summary").textContent=[$("name").value.trim(),$("phone").value,$("email").value.trim(),selected.address].join("\n");
+    $("request-form").hidden=true;
+    $("point-query").disabled=true;
+    $("results").replaceChildren();
+    $("confirmation").hidden=false;
+    $("confirmation-frame").src=url;
+    $("confirmation").scrollIntoView({block:"start",behavior:"smooth"});
   });
   void load();
 })();
