@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=refund-record-1">
+  <link rel="stylesheet" href="./styles.css?v=closed-orders-1">
 </head>
 <body>
   <header class="topbar">
@@ -74,7 +74,12 @@
         <div id="delivery-result" class="reconcile-result" aria-live="polite"></div>
         <div id="orders-notice" class="notice" role="status" hidden></div>
         <p class="muted">Чтобы вернуть календарь в продажу, сначала верните деньги через Prodamus и отмените созданное отправление в Ozon. Затем нажмите у заказа «Зафиксировать возврат».</p>
-        <div class="table-wrap">
+        <div class="orders-toolbar">
+          <p id="orders-count" class="muted" role="status"></p>
+          <label class="closed-toggle"><input id="show-closed" type="checkbox"> Показать закрытые заказы <span id="closed-count"></span></label>
+        </div>
+        <p id="orders-empty" class="muted" hidden></p>
+        <div id="orders-table" class="table-wrap">
           <table>
             <thead>
               <tr>
@@ -93,6 +98,6 @@
     </section>
   </main>
 
-  <script src="./app.js?v=refund-record-1"></script>
+  <script src="./app.js?v=closed-orders-1"></script>
 </body>
 </html>

@@ -2,7 +2,8 @@
   const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
   const apiBase = window.KIVAI_API_BASE || (isLocal ? "http://localhost:3000" : "https://lerusishkak-afk-kivai-site-a193.twc1.net");
   const tokenKey = "kivaiCalendarAdminToken";
-  const state = { token: sessionStorage.getItem(tokenKey) || "", orders: [], csv: "", preview: null, deliveryBusy: false };
+  const state = { token: sessionStorage.getItem(tokenKey) || "", orders: [], csv: "", preview: null, deliveryBusy: false, showClosed: false };
+  const closedStatuses = new Set(["refunded", "cancelled", "expired"]);
 
   const byId = id => document.getElementById(id);
   const authPanel = byId("auth-panel");
@@ -66,7 +67,19 @@
       ["Отправления Ozon", counts.delivery_created || 0]
     ].map(([label, value]) => `<div class="metric"><span>${label}</span><strong>${value}</strong></div>`).join("");
 
-    byId("orders-body").innerHTML = state.orders.map(order => {
+    const closedCount = state.orders.filter(order => closedStatuses.has(order.status)).length;
+    const visibleOrders = state.showClosed ? state.orders : state.orders.filter(order => !closedStatuses.has(order.status));
+    byId("closed-count").textContent = closedCount ? `(${closedCount})` : "";
+    byId("orders-count").textContent = state.showClosed
+      ? `Все заказы: ${state.orders.length}`
+      : `Активные заказы: ${visibleOrders.length}`;
+    byId("orders-empty").hidden = visibleOrders.length > 0;
+    byId("orders-empty").textContent = !state.showClosed && closedCount
+      ? "Активных заказов пока нет. Закрытые доступны по переключателю выше."
+      : "Заказов пока нет.";
+    byId("orders-table").hidden = visibleOrders.length === 0;
+
+    byId("orders-body").innerHTML = visibleOrders.map(order => {
       const canDeliver = order.status === "paid" && !order.ozonOrderNumber;
       const canCancel = ["pending_payment", "awaiting_review", "expired"].includes(order.status);
       const canRefund = ["paid", "delivery_created", "ready_for_shipping", "refunded"].includes(order.status);
@@ -133,6 +146,10 @@
   });
 
   byId("refresh-orders").addEventListener("click", loadOrders);
+  byId("show-closed").addEventListener("change", event => {
+    state.showClosed = event.target.checked;
+    renderOrders();
+  });
   byId("csv-file").addEventListener("change", async event => {
     const file = event.target.files?.[0];
     state.csv = "";

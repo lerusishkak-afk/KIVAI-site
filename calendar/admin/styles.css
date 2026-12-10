@@ -54,6 +54,11 @@ td span { color: var(--muted); }
 .status.cancelled, .status.expired, .status.refunded { border-color: var(--red); color: var(--red); }
 .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .row-actions button { min-height: 32px; padding: 0 9px; font-size: 7px; }
+.orders-toolbar { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.orders-toolbar p { margin: 0; }
+.closed-toggle { min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 11px; cursor: pointer; }
+.closed-toggle input { width: 18px; height: 18px; accent-color: var(--wine); }
+[hidden] { display: none !important; }
 .shipment-plan { margin-top: 20px; }
 .shipment-plan label { display: block; margin-bottom: 8px; font-size: 11px; }
 .shipment-plan input { display: block; width: min(100%, 360px); min-width: 0; min-height: 48px; padding: 10px 12px; border: 1px solid var(--line); background: transparent; color: var(--wine); }
