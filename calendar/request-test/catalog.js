@@ -60,13 +60,15 @@
     return { points, updatedAt: manifest.updated_at };
   }
 
-  function formUrl({ customer, point, orderNumber, updatedAt }) {
+  function formUrl({ customer, point, orderNumber, updatedAt, termsAccepted, dataConsent }) {
+    if (termsAccepted !== true || dataConsent !== true) throw new Error("Подтвердите условия продажи и согласие на обработку данных.");
     if (!point?.id || !point?.address || !/^KIVAI-TEST-[A-Z0-9-]+$/.test(orderNumber)) throw new Error("Invalid test order");
-    const url = new URL("https://forms.yandex.ru/u/6b1abc4e974ab2861c643f99/");
+    const url = new URL("https://forms.yandex.ru/u/6b1acdb990290280bc7604ec/");
     url.searchParams.set("iframe", "1");
     for (const [key,value] of Object.entries({ customer_name:customer.name, customer_phone:customer.phone,
       customer_email:customer.email, pickup_id:point.id, pickup_address:point.address,
-      order_number:orderNumber, catalog_updated_at:updatedAt })) url.searchParams.set(key, value);
+      order_number:orderNumber, catalog_updated_at:updatedAt,
+      terms_accepted:"True", data_consent:"True" })) url.searchParams.set(key, value);
     return url.href;
   }
   function phoneValue(value) {
