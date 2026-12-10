@@ -10,15 +10,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="./styles.css?v=availability-1">
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="./checkout.css?v=public-checkout-1">
 </head>
 <body>
-  <div id="startup-status" class="startup-status" role="status">
-    <strong>KIVAI · StormBorn 2027</strong>
-    <p>Загружаем страницу календаря…</p>
-    <p>Если загрузка остановилась, <a href="./?reload=1">обновите страницу</a>.</p>
-    <noscript><p>Для оформления заказа включите JavaScript в браузере.</p></noscript>
-  </div>
-  <div id="app" v-cloak>
+<noscript><p>Для оформления заказа включите JavaScript в браузере.</p></noscript>
     <header class="topbar">
       <a class="brand" href="../index.html" aria-label="KIVAI Production">
         <span class="brand-main">KIVAI</span>
@@ -26,8 +22,7 @@
       </a>
       <a class="back-link" href="../index.html">Вернуться на сайт</a>
     </header>
-
-    <main v-if="!success" class="checkout-shell">
+<main id="checkout" class="checkout-shell">
       <section class="product-column" aria-labelledby="product-title">
         <div class="product-intro">
           <p class="eyebrow">Лимитированный тираж календарей</p>
@@ -53,131 +48,48 @@
         </dl>
       </section>
 
-      <section class="order-column" aria-labelledby="order-title">
-        <div class="order-card">
-          <div class="order-head">
-            <div>
-              <p class="eyebrow">Платный предзаказ · Россия</p>
-              <h2 id="order-title">Закрепить экземпляр</h2>
-            </div>
-            <span class="stock-badge">{{ remaining === null ? 'Проверяем наличие' : remaining > 0 ? 'В продаже: ' + remaining : 'Тираж распродан' }}</span>
-          </div>
 
-          <div v-if="soldOut" class="sold-out-card" role="status">
-            <p class="eyebrow">Предзаказ закрыт</p>
-            <h3>Все 145 экземпляров нашли своих владельцев.</h3>
-            <p>Если освободится неоплаченная бронь, форма снова откроется автоматически.</p>
-          </div>
-
-          <template v-else>
-            <div class="price-row">
-              <div><span>Календарь + доставка в ПВЗ Ozon</span><strong>{{ money(total) }}</strong></div>
-            </div>
-
+<section class="order-column" aria-labelledby="order-title">    <div class="order-card">
+      <div class="order-head"><div><p class="eyebrow">Платный предзаказ · Россия</p><h2 id="order-title">Оформить предзаказ</h2></div><span class="stock-badge">Тираж 145 экземпляров</span></div>
+      <div class="price-row"><div><span>Календарь + доставка в ПВЗ Ozon</span><strong>2 300 ₽</strong></div></div>
           <div class="shipping-window">
             <span>Планируем отправку</span>
             <strong>до Нового года</strong>
             <small>Дата зависит от готовности тиража в типографии. Если производство займёт больше времени, мы сообщим об этом на e-mail. Предельный срок передачи в доставку — 31 января 2027 года.</small>
           </div>
-
-            <form class="order-form" @submit.prevent="submitOrder" novalidate>
-            <label class="field" :class="{ invalid: errors.name }">
-              <span>Имя и фамилия</span>
-              <input v-model.trim="form.name" type="text" autocomplete="name" placeholder="Анна Смирнова" @input="clearError('name')">
-              <small v-if="errors.name">{{ errors.name }}</small>
-            </label>
-
-            <div class="field-row two-fields">
-              <label class="field" :class="{ invalid: errors.phone }">
-                <span>Телефон, привязанный к Ozon</span>
-                <input v-model="form.phone" type="tel" autocomplete="tel" inputmode="numeric" placeholder="+7 (___) ___-__-__" @focus="ensurePhonePrefix" @input="handlePhoneInput">
-                <small v-if="!errors.phone" class="field-hint">Укажите номер вашего аккаунта Ozon — он понадобится для получения заказа.</small>
-                <small v-if="errors.phone">{{ errors.phone }}</small>
-              </label>
-              <label class="field" :class="{ invalid: errors.email }">
-                <span>E-mail</span>
-                <input v-model.trim="form.email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.ru" @input="clearError('email')">
-                <small v-if="errors.email">{{ errors.email }}</small>
-              </label>
-            </div>
-
-            <div class="pickup-block" :class="{ invalid: errors.pickupPoint }">
-              <div class="pickup-label">Куда доставить</div>
-              <button type="button" class="pickup-button" @click="openPickupModal" :aria-expanded="pickupModal" aria-controls="pickup-options">
-                <span class="pickup-pin" aria-hidden="true"></span>
-                <span v-if="selectedPoint" class="pickup-selected">
-                  <strong>{{ selectedPoint.address }}</strong>
-                  <small>{{ selectedPoint.schedule || 'Режим работы уточняется' }}</small>
-                </span>
-                <span v-else class="pickup-placeholder">
-                  <strong>Выбрать пункт Ozon</strong>
-                  <small>Поиск по городу, улице или адресу</small>
-                </span>
-                <span class="pickup-arrow">→</span>
-              </button>
-              <div v-if="pickupModal" id="pickup-options" class="pickup-dropdown">
-                <div class="dropdown-search">
-                  <label for="pickup-query">Город и адрес пункта</label>
-                  <input id="pickup-query" v-model="pointQuery" type="search" placeholder="Например: Казань, Баумана" autocomplete="off" @input="queuePointSearch" @keyup.enter.prevent="searchPoints">
-                  <button type="button" class="dropdown-close" @click="closePickupModal" aria-label="Закрыть список">×</button>
-                </div>
-                <div class="dropdown-results" role="listbox" aria-label="Пункты выдачи Ozon" aria-busy="pointsLoading">
-                  <p v-if="pointsLoading" class="dropdown-message" role="status">Ищем пункты…</p>
-                  <template v-else>
-                    <button v-for="point in pickupPoints.slice(0, 10)" :key="point.id" type="button" role="option" :aria-selected="selectedPoint?.id === point.id" class="dropdown-option" @click="choosePointSuggestion(point)">
-                      <strong>{{ point.address }}</strong>
-                      <small v-if="point.schedule">{{ point.schedule }}</small>
-                    </button>
-                    <p v-if="!pickupPoints.length" class="dropdown-message">{{ pointNotice || 'Введите город и улицу — найдём нужный пункт.' }}</p>
-                    <button v-if="pointNotice" class="dropdown-retry" type="button" @click="searchPoints">Повторить поиск</button>
-                  </template>
-                </div>
-                <p v-if="pickupPoints.length && !pointsLoading" class="dropdown-hint">До 10 вариантов. Уточните адрес, чтобы найти нужный пункт.</p>
-              </div>
-              <small v-if="errors.pickupPoint" class="field-error">{{ errors.pickupPoint }}</small>
-            </div>
-
-            <div v-if="legalDocumentsReady" class="consents">
-              <label class="consent" :class="{ invalid: errors.termsAccepted }">
-                <input v-model="form.termsAccepted" type="checkbox" @change="clearError('termsAccepted')">
-                <span>Я принимаю <a :href="legalDocuments.offer" target="_blank" rel="noopener">публичную оферту</a> и <a :href="legalDocuments.terms" target="_blank" rel="noopener">пользовательское соглашение</a>.</span>
-              </label>
-              <small v-if="errors.termsAccepted" class="field-error consent-error">{{ errors.termsAccepted }}</small>
-
-              <label class="consent" :class="{ invalid: errors.dataConsent }">
-                <input v-model="form.dataConsent" type="checkbox" @change="clearError('dataConsent')">
-                <span>Я даю согласие на обработку персональных данных в соответствии с <a :href="legalDocuments.privacy" target="_blank" rel="noopener">политикой конфиденциальности</a>.</span>
-              </label>
-              <small v-if="errors.dataConsent" class="field-error consent-error">{{ errors.dataConsent }}</small>
-            </div>
-
-            <div v-else class="legal-pending" role="status">Документы готовятся к публикации. Оплата откроется после добавления ссылок.</div>
-
-            <div v-if="submitError" class="submit-error" role="alert">{{ submitError }}</div>
-
-            <button class="pay-button" type="submit" :disabled="submitting || !legalDocumentsReady">
-              <span>{{ submitting ? 'Оформляем предзаказ…' : 'Оплатить предзаказ' }}</span>
-              <strong v-if="!submitting">{{ money(total) }}</strong>
-            </button>
-            <p class="pay-note">В Prodamus заказ отобразится одной позицией «Календарь с доставкой» на 2 300 ₽. Укажите там тот же телефон и e-mail — по ним мы подтвердим оплату и закрепим экземпляр.</p>
-            </form>
-          </template>
+      <p id="catalog-status" class="test-status" role="status">Загружаем пункты Ozon…</p>
+      <button id="retry" type="button" class="dropdown-retry" hidden>Повторить загрузку</button>
+      <label class="field"><span>Город и адрес ПВЗ Ozon</span><input id="point-query" type="search" autocomplete="off" placeholder="Город, улица или адрес" disabled></label>
+      <div id="results" class="dropdown-results" role="listbox" aria-label="Пункты выдачи Ozon"></div>
+      <p id="selected" hidden></p>
+      <form id="request-form" class="order-form">
+        <label class="field"><span>Имя и фамилия</span><input id="name" name="name" autocomplete="name" required minlength="3" maxlength="120" placeholder="Анна Смирнова"></label>
+        <label class="field"><span>Телефон, привязанный к Ozon</span><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required placeholder="+7 (___) ___-__-__" maxlength="18"></label>
+        <label class="field"><span>E-mail</span><input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.ru"></label>
+        <div class="consents">
+          <label class="consent"><input id="terms" name="terms_accepted" type="checkbox" required><span>Я принимаю <a href="https://pub-8fa2e55045004430af6f3b7ac04d394c.r2.dev/KIVAI_%D1%83%D0%BD%D0%B8%D0%B2%D0%B5%D1%80%D1%81%D0%B0%D0%BB%D1%8C%D0%BD%D0%B0%D1%8F_%D0%BF%D1%83%D0%B1%D0%BB%D0%B8%D1%87%D0%BD%D0%B0%D1%8F_%D0%BE%D1%84%D0%B5%D1%80%D1%82%D0%B0.pdf" target="_blank" rel="noopener noreferrer">публичную оферту</a> и <a href="https://pub-8fa2e55045004430af6f3b7ac04d394c.r2.dev/%D0%9F%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8C%D1%81%D0%BA%D0%BE%D0%B5_%D1%81%D0%BE%D0%B3%D0%BB%D0%B0%D1%88%D0%B5%D0%BD%D0%B8%D0%B5.pdf" target="_blank" rel="noopener noreferrer">пользовательское соглашение</a>.</span></label>
+          <label class="consent"><input id="data-consent" name="data_consent" type="checkbox" required><span>Я даю согласие на обработку персональных данных в соответствии с <a href="https://pub-8fa2e55045004430af6f3b7ac04d394c.r2.dev/%D0%9F%D0%BE%D0%BB%D0%B8%D1%82%D0%B8%D0%BA%D0%B0_%D0%BA%D0%BE%D0%BD%D1%84%D0%B8%D0%B4%D0%B5%D0%BD%D1%86%D0%B8%D0%B0%D0%BB%D1%8C%D0%BD%D0%BE%D1%81%D1%82%D0%B8.pdf" target="_blank" rel="noopener noreferrer">политикой конфиденциальности</a>.</span></label>
         </div>
+        <p id="notice" role="alert"></p>
+        <button id="continue" class="pay-button" type="submit" disabled><span>Продолжить</span><span>→</span></button>
+      <p class="pay-note">На странице оплаты укажите тот же телефон и e-mail.</p>
+      </form>
+      <section id="confirmation" hidden aria-labelledby="confirmation-title">
+        <h2 id="confirmation-title">Проверьте данные</h2>
+        <p id="request-summary"></p>
+        <p class="pay-note">На странице оплаты укажите тот же телефон и e-mail.</p>
+        <iframe id="confirmation-frame" name="kivai-confirmation" title="Подтверждение заявки KIVAI" referrerpolicy="no-referrer"></iframe>
       </section>
-    </main>
-
-    <main v-else class="success-shell">
-      <section class="success-card">
-        <h1>Спасибо<br><em>за предзаказ</em></h1>
-        <p>После отправки календаря вы сможете отслеживать доставку в Ozon.</p>
-        <div class="success-details">
-          <div v-if="orderNumber"><span>Номер заказа</span><strong>{{ orderNumber }}</strong></div>
-          <div><span>Сумма заказа</span><strong>{{ money(total) }}</strong></div>
-        </div>
-        <a class="return-button" href="../index.html">Вернуться на KIVAI</a>
-      </section>
-    </main>
-
+    </div></section>
+</main>
+<main id="payment-return" class="success-shell" hidden>
+  <section class="success-card">
+    <h1>Спасибо<br><em>за предзаказ</em></h1>
+    <p>После подтверждения оплаты мы отправим информацию о заказе на ваш e-mail.</p>
+    <div class="success-details"><div id="success-order-row" hidden><span>Номер заявки</span><strong id="success-order"></strong></div><div><span>Сумма заказа</span><strong>2 300 ₽</strong></div></div>
+    <a class="return-button" href="/">Вернуться на KIVAI</a>
+  </section>
+</main>
     <footer class="site-footer">
       <div class="footer-grid">
         <div>
@@ -200,10 +112,8 @@
       </div>
       <div class="footer-bottom">© 2026 KIVAI Production. Все права защищены.</div>
     </footer>
-  </div>
-
-  <script src="./vendor/vue-3.5.13.global.prod.js"></script>
-  <script src="./network.js?v=availability-4"></script>
-  <script src="./app.js?v=availability-2"></script>
+<script src="./vendor/fflate-0.8.2.min.js"></script>
+<script src="./request-test/catalog.js?v=public-checkout-1"></script>
+<script src="./checkout.js?v=public-checkout-1"></script>
 </body>
 </html>

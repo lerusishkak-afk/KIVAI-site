@@ -62,7 +62,7 @@
 
   function formUrl({ customer, point, orderNumber, updatedAt, termsAccepted, dataConsent }) {
     if (termsAccepted !== true || dataConsent !== true) throw new Error("Подтвердите условия продажи и согласие на обработку данных.");
-    if (!point?.id || !point?.address || !/^KIVAI-TEST-[A-Z0-9-]+$/.test(orderNumber)) throw new Error("Invalid test order");
+    if (!point?.id || !point?.address || !/^KIVAI-(?:TEST-)?[A-Z0-9-]+$/.test(orderNumber)) throw new Error("Invalid order");
     const url = new URL("https://forms.yandex.ru/u/6b1acdb990290280bc7604ec/");
     url.searchParams.set("iframe", "1");
     for (const [key,value] of Object.entries({ customer_name:customer.name, customer_phone:customer.phone,
@@ -70,6 +70,14 @@
       order_number:orderNumber, catalog_updated_at:updatedAt,
       terms_accepted:"True", data_consent:"True" })) url.searchParams.set(key, value);
     return url.href;
+  }
+  function makeOrderNumber() {
+    if (window.crypto.randomUUID) return "KIVAI-" + window.crypto.randomUUID().toUpperCase();
+    const bytes = window.crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = [...bytes].map(value => value.toString(16).padStart(2, "0")).join("");
+    return "KIVAI-" + [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-").toUpperCase();
   }
   function phoneValue(value) {
     let raw = String(value || "");
@@ -79,5 +87,5 @@
     if (digits && !digits.startsWith("7")) digits = "7" + digits;
     return digits ? "+" + digits.slice(0, 11) : "";
   }
-  window.KivaiCatalog = Object.freeze({ normalize, search, load, formUrl, phoneValue });
+  window.KivaiCatalog = Object.freeze({ normalize, search, load, formUrl, phoneValue, makeOrderNumber });
 })();
