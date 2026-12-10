@@ -62,3 +62,21 @@ test("an old refunded payment cannot be matched to a later order from the same b
   assert.equal(result.ignored.length, 1);
 });
 
+test("a previously assigned payment stays with its original order, even after a new form submission", () => {
+  const csv = "Номер заказа;Продукт;Сумма;Почта;Статус\nPD-OLD;Календарь с доставкой;2300;anna@example.ru;Оплачен";
+  const result = reconcileProdamusCsv(csv, [
+    {...orders[0], status:"paid",paymentId:"PD-OLD"},
+    {...orders[0], number:"KIVAI-NEW-102",status:"unpaid_request",source:"yandex_forms"}
+  ]);
+  assert.equal(result.matches.length,1);
+  assert.equal(result.matches[0].orderNumber,orders[0].number);
+  assert.equal(result.matches[0].alreadyConfirmed,true);
+});
+
+test("duplicate payment rows do not confirm two different customer requests", () => {
+  const row = "PD-1;Календарь с доставкой;2300;anna@example.ru;Оплачен";
+  const result = reconcileProdamusCsv(`Номер заказа;Продукт;Сумма;Почта;Статус\n${row}\n${row}`,orders);
+  assert.equal(result.matches.length,1);
+  assert.equal(result.ignored.length,1);
+});
+

@@ -6,6 +6,7 @@ import { rateLimit } from "express-rate-limit";
 import { config, isProduction } from "./config.js";
 import { buildPaymentUrl, prodamusConfigured, prodamusWebhookConfigured, verifyProdamusPayload } from "./prodamus.js";
 import { reconcileProdamusCsv } from "./reconcile.js";
+import { previewFormImport } from "./form-import.js";
 import { orderSchema } from "./validation.js";
 import { getOzonConnectivity } from "./ozon-connectivity.js";
 import { checkOzonClient, createOzonOrder, describeOzonError, fetchOzonPickupPoints, ozonConfigured, validateShipmentCutoff } from "./ozon.js";
@@ -19,6 +20,7 @@ import {
   getOrder,
   getPublicPickupCatalog,
   initializeStorage,
+  importFormOrderRecord,
   listOrders,
   markOrderAwaitingReview,
   markOrderDeliveryCreated,
@@ -197,6 +199,32 @@ app.post("/api/admin/reconcile/preview", requireAdmin, async (request, response,
     next(error);
   }
 });
+
+for (const mode of ["preview", "apply"]) {
+  app.post(`/api/admin/form-import/${mode}`, requireAdmin, async (request, response, next) => {
+    try {
+      const csv = String(request.body?.csv || "");
+      if (!csv.trim() || Buffer.byteLength(csv) > 2 * 1024 * 1024) {
+        return response.status(400).json({ message: "Выберите CSV ответов Яндекс Формы размером до 2 МБ." });
+      }
+      let result;
+      try { result = previewFormImport(csv, await listOrders(), findPickupPoint); }
+      catch (error) { return response.status(400).json({ message: error.message }); }
+      const imported = [], failed = [];
+      if (mode === "apply") {
+        for (const item of result.ready) {
+          try {
+            const saved = await importFormOrderRecord(item.order);
+            imported.push({ orderNumber: saved.order.number, existing: saved.existing });
+          } catch (error) {
+            failed.push({ rowNumber: item.rowNumber, orderNumber: item.order.number, reason: error instanceof OrderStateError ? error.message : "Сохранение прервалось. Повторите импорт этого файла." });
+          }
+        }
+      }
+      response.json({ ...result, imported, failed });
+    } catch (error) { next(error); }
+  });
+}
 
 app.post("/api/admin/reconcile/apply", requireAdmin, async (request, response, next) => {
   try {

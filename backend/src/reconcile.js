@@ -137,6 +137,7 @@ function matchScore(order, details) {
 export function reconcileProdamusCsv(csvText, orders) {
   const rows = parseCsv(csvText).map(rowDetails);
   const assigned = new Set();
+  const assignedPayments = new Set();
   const matches = [];
   const unmatched = [];
   const ignored = [];
@@ -146,6 +147,10 @@ export function reconcileProdamusCsv(csvText, orders) {
   const candidates = (Array.isArray(orders) ? orders : []).filter(order => !["cancelled", "refunded"].includes(order.status));
 
   for (const details of rows) {
+    if (details.paymentId && assignedPayments.has(details.paymentId)) {
+      ignored.push({ ...details, reason: "Повтор платежа в файле" });
+      continue;
+    }
     if (details.paymentId && closedPayments.has(String(details.paymentId))) {
       ignored.push({ ...details, reason: "Возврат или отмена уже зафиксированы на сайте" });
       continue;
@@ -167,8 +172,10 @@ export function reconcileProdamusCsv(csvText, orders) {
       continue;
     }
 
-    const ranked = candidates
+    const bound = details.paymentId ? candidates.find(order => String(order.paymentId || "") === details.paymentId) : null;
+    const ranked = (bound ? [bound] : candidates)
       .filter(order => !assigned.has(order.number))
+      .filter(order => !order.paymentId || String(order.paymentId) === details.paymentId)
       .map(order => ({ order, score: matchScore(order, details) }))
       .filter(item => item.score >= 4)
       .sort((left, right) => right.score - left.score);
@@ -179,7 +186,12 @@ export function reconcileProdamusCsv(csvText, orders) {
     }
 
     const order = ranked[0].order;
+    if (order.source === "yandex_forms" && !details.paymentId) {
+      unmatched.push({ ...details, reason: "Для заявки из формы нужен номер платежа Prodamus" });
+      continue;
+    }
     assigned.add(order.number);
+    if (details.paymentId) assignedPayments.add(details.paymentId);
     matches.push({
       rowNumber: details.rowNumber,
       orderNumber: order.number,

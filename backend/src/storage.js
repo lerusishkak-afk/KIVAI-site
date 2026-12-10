@@ -8,6 +8,7 @@ import {
   S3Client
 } from "@aws-sdk/client-s3";
 import { config } from "./config.js";
+import { sameImportedRequest } from "./form-import.js";
 
 const STOCK_KEY = "state/stock.json";
 const LOCK_KEY = "locks/stock.json";
@@ -251,6 +252,28 @@ export async function getOrder(orderNumber) {
   return getJson(`${ORDER_PREFIX}${orderNumber}.json`, null);
 }
 
+// Form submissions are durable requests, not evidence of payment or a stock hold.
+export async function importFormOrderRecord(order) {
+  if (!client) throw new Error("S3 storage is not configured");
+  return withStockLock(async () => {
+    const key = `${ORDER_PREFIX}${order.number}.json`;
+    const existing = await getJson(key, null);
+    if (existing && !sameImportedRequest(existing, order)) {
+      throw new OrderStateError("Заявка уже существует с другими данными. Заказ не изменён.");
+    }
+    if (!existing && (await listOrders()).some(item => item.source === "yandex_forms" && item.sourceAnswerId === order.sourceAnswerId)) {
+      throw new OrderStateError("ID ответа уже связан с другой заявкой.");
+    }
+    const stored = existing || { ...order, status: "unpaid_request", updatedAt: new Date().toISOString() };
+    if (!existing) await putJson(key, stored, { IfNoneMatch: "*" });
+    const state = await readState();
+    // Also repairs an interrupted index write, without resetting paid/refunded status.
+    state.orders[stored.number] = stateSummary(stored, key);
+    await writeState(state);
+    return { order: stored, existing: Boolean(existing) };
+  });
+}
+
 export async function listOrders() {
   const keys = await listOrderKeys();
   const orders = (await Promise.all(keys.map(key => getJson(key, null)))).filter(Boolean);
@@ -284,6 +307,11 @@ export async function markOrderPaid(orderNumber, paymentId = null) {
     if (!order) return null;
 
     if (!["paid", "delivery_created", "ready_for_shipping", "shipped", "cancelled", "refunded"].includes(order.status)) {
+      if (order.source === "yandex_forms") {
+        if (!paymentId) throw new OrderStateError("Для подтверждения нужен номер платежа из Prodamus.", 400);
+        const other = (await listOrders()).find(item => item.number !== orderNumber && String(item.paymentId || "") === String(paymentId));
+        if (other) throw new OrderStateError("Этот платёж уже связан с другим заказом. Проверьте сверку.");
+      }
       order.status = "paid";
       order.paymentId = paymentId || order.paymentId || null;
       order.paidAt = order.paidAt || new Date().toISOString();
