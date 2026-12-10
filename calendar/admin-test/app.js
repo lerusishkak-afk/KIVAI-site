@@ -1,8 +1,12 @@
 (() => {
   const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-  const apiBase = window.KIVAI_API_BASE || (isLocal ? "http://localhost:3000" : "https://lerusishkak-afk-kivai-site-1a46.twc1.net");
+  const apiBase = window.KIVAI_API_BASE || (isLocal ? "http://localhost:3000" : "https://api-stage.kivaiprod.ru");
   const tokenKey = "kivaiCalendarAdminToken";
-  const state = { token: sessionStorage.getItem(tokenKey) || "", orders: [], csv: "", preview: null, deliveryBusy: false, showClosed: false };
+  const readToken = () => { try { return sessionStorage.getItem(tokenKey) || ""; } catch (_) { return ""; } };
+  const saveToken = token => { try { token ? sessionStorage.setItem(tokenKey, token) : sessionStorage.removeItem(tokenKey); } catch (_) {} };
+  const network = window.KivaiNetwork.createApiClient({ bases: [apiBase] });
+  let authBusy = false;
+  const state = { token: readToken(), orders: [], csv: "", preview: null, deliveryBusy: false, showClosed: false };
   const closedStatuses = new Set(["refunded", "cancelled", "expired"]);
 
   const byId = id => document.getElementById(id);
@@ -13,9 +17,9 @@
 
   async function api(path, options = {}) {
     let response;
-    try { response = await fetch(`${apiBase}${path}`, {
+    try { response = await network.request(path, {
       ...options,
-      signal: AbortSignal.timeout(path === "/api/admin/deliveries/create" ? 180_000 : 45_000),
+      timeoutMs: path === "/api/admin/deliveries/create" ? 180_000 : 30_000,
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${state.token}`,
@@ -28,7 +32,7 @@
     }
     if (response.status === 413) throw new Error("Файл слишком большой. В Prodamus оставьте только оплаченные заказы календаря и выгрузите CSV ещё раз.");
     const data = await response.json().catch(() => { throw new Error("Сервер вернул некорректный ответ. Повторите действие через минуту."); });
-    if (!response.ok) throw new Error(data.message || `Ошибка ${response.status}`);
+    if (!response.ok) throw Object.assign(new Error(data.message || `Ошибка ${response.status}`), { status: response.status });
     return data;
   }
 
@@ -125,23 +129,40 @@
     catch (_) { return new TextDecoder("windows-1251").decode(buffer); }
   }
 
-  byId("auth-form").addEventListener("submit", async event => {
-    event.preventDefault();
-    state.token = byId("admin-token").value.trim();
+  async function signIn(token) {
+    if (authBusy) return;
+    authBusy = true;
+    state.token = token;
+    const button = byId("login-submit");
+    button.disabled = true;
+    button.textContent = "Подключаемся…";
+    byId("admin-token").readOnly = true;
+    setNotice(byId("auth-error"), "Соединяемся с сервером и загружаем заказы…");
     try {
       await loadOrders();
-      sessionStorage.setItem(tokenKey, state.token);
+      saveToken(state.token);
       authPanel.hidden = true;
       dashboard.hidden = false;
       logoutButton.hidden = false;
       setNotice(byId("auth-error"), "");
     } catch (error) {
-      setNotice(byId("auth-error"), error.message, "error");
+      if (error.status === 401) saveToken("");
+      const message = error.status ? error.message : "Сервер не ответил. Пароль не удалось проверить. Проверьте соединение и повторите вход.";
+      setNotice(byId("auth-error"), message, "error");
+    } finally {
+      authBusy = false;
+      button.disabled = false;
+      button.textContent = "Открыть заказы";
+      byId("admin-token").readOnly = false;
     }
+  }
+  byId("auth-form").addEventListener("submit", event => {
+    event.preventDefault();
+    void signIn(byId("admin-token").value.trim());
   });
 
   logoutButton.addEventListener("click", () => {
-    sessionStorage.removeItem(tokenKey);
+    saveToken("");
     state.token = "";
     location.reload();
   });
@@ -310,11 +331,5 @@
     finally { forms.busy = false; formButtons(); }
   });
 
-  if (state.token) {
-    loadOrders().then(() => {
-      authPanel.hidden = true;
-      dashboard.hidden = false;
-      logoutButton.hidden = false;
-    }).catch(() => sessionStorage.removeItem(tokenKey));
-  }
+  if (state.token) void signIn(state.token);
 })();

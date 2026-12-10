@@ -24,9 +24,9 @@
       <p>Пароль хранится только до закрытия вкладки.</p>
       <form id="auth-form">
         <input id="admin-token" type="password" autocomplete="current-password" placeholder="Пароль администратора" required>
-        <button type="submit">Открыть заказы</button>
+        <button id="login-submit" type="submit">Открыть заказы</button>
       </form>
-      <div id="auth-error" class="notice error" hidden></div>
+      <div id="auth-error" class="notice error" role="status" aria-live="polite" hidden></div>
     </section>
 
     <section id="dashboard" hidden>
@@ -112,6 +112,7 @@
     </section>
   </main>
 
-  <script src="./app.js?v=form-import-1"></script>
+  <script src="../network.js?v=bounded-admin-1"></script>
+  <script src="./app.js?v=admin-login-2"></script>
 </body>
 </html>
