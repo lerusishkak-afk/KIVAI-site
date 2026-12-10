@@ -75,4 +75,5 @@ test("the calendar can mount when browser storage access is denied", async () =>
   vm.runInContext(source, context);
   vm.runInContext(await readFile(new URL("../../calendar/app.js", import.meta.url), "utf8"), context);
   assert.equal(mountedData.orderNumber, "");
+  assert.equal(mountedData.remaining, null, "do not advertise the full batch before reading real stock");
 });

@@ -59,7 +59,7 @@
       return {
         productPrice: 2000,
         deliveryPrice: 300,
-        remaining: 145,
+        remaining: isDemo ? 145 : null,
         legalDocuments,
         form: {
           quantity: 1,
@@ -92,7 +92,7 @@
         return this.productPrice + this.deliveryPrice;
       },
       soldOut() {
-        return Number(this.remaining) <= 0;
+        return this.remaining !== null && Number(this.remaining) <= 0;
       },
       legalDocumentsReady() {
         return Object.values(this.legalDocuments).every(url => /^https:\/\//i.test(url));
