@@ -22,6 +22,9 @@ body {
 button, input { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 [v-cloak] { display: none; }
+[hidden] { display: none !important; }
+.startup-status { max-width: 600px; margin: 15vh auto; padding: 28px; font-size: 15px; line-height: 1.7; }
+.startup-status a { color: inherit; }
 
 .topbar {
   height: 84px;

@@ -2,9 +2,17 @@
   const { createApp, nextTick } = Vue;
   const query = new URLSearchParams(window.location.search);
   const isDemo = query.get("demo") === "1" || ["localhost", "127.0.0.1"].includes(window.location.hostname);
-  const apiBase = window.KIVAI_API_BASE || (isDemo ? "http://localhost:3000" : "https://lerusishkak-afk-kivai-site-a193.twc1.net");
+  const api = window.KivaiNetwork.createApiClient({ bases: window.KIVAI_API_BASE
+    ? [window.KIVAI_API_BASE]
+    : isDemo ? ["http://localhost:3000"]
+    : ["https://api.kivaiprod.ru", "https://lerusishkak-afk-kivai-site-a193.twc1.net"] });
   const paymentLink = "https://link.payform.ru/?paymentLinkId=432cf1ce-ac0c-474f-aa58-3b1f947ebdfb";
   const pendingOrderKey = "kivaiCalendarPendingOrder";
+  let pointRequestController = null;
+  function pendingOrderNumber() {
+    try { return window.localStorage.getItem(pendingOrderKey) || ""; }
+    catch (_) { return ""; }
+  }
   const legalDocuments = Object.freeze({
     offer: "https://pub-8fa2e55045004430af6f3b7ac04d394c.r2.dev/KIVAI_%D1%83%D0%BD%D0%B8%D0%B2%D0%B5%D1%80%D1%81%D0%B0%D0%BB%D1%8C%D0%BD%D0%B0%D1%8F_%D0%BF%D1%83%D0%B1%D0%BB%D0%B8%D1%87%D0%BD%D0%B0%D1%8F_%D0%BE%D1%84%D0%B5%D1%80%D1%82%D0%B0.pdf",
     terms: "https://pub-8fa2e55045004430af6f3b7ac04d394c.r2.dev/%D0%9F%D0%BE%D0%BB%D1%8C%D0%B7%D0%BE%D0%B2%D0%B0%D1%82%D0%B5%D0%BB%D1%8C%D1%81%D0%BA%D0%BE%D0%B5_%D1%81%D0%BE%D0%B3%D0%BB%D0%B0%D1%88%D0%B5%D0%BD%D0%B8%D0%B5.pdf",
@@ -73,8 +81,9 @@
         pointSearchVersion: 0,
         pointSearchTimer: null,
         stockTimer: null,
+        stockRefreshing: false,
         success: query.get("payment") === "success",
-        orderNumber: query.get("order") || window.localStorage.getItem(pendingOrderKey) || ""
+        orderNumber: query.get("order") || pendingOrderNumber()
       };
     },
 
@@ -94,27 +103,33 @@
       document.addEventListener("keydown", this.handleEscape);
       await this.refreshPublicConfig();
       if (this.success) await this.notifyPaymentReturn();
-      this.stockTimer = window.setInterval(() => this.refreshPublicConfig(), 15_000);
+      this.stockTimer = window.setInterval(() => {
+        if (!document.hidden) this.refreshPublicConfig();
+      }, 60_000);
     },
 
     beforeUnmount() {
       document.removeEventListener("keydown", this.handleEscape);
       window.clearTimeout(this.pointSearchTimer);
       window.clearInterval(this.stockTimer);
+      pointRequestController?.abort();
     },
 
     methods: {
       async refreshPublicConfig() {
-        if (isDemo) return;
+        if (isDemo || this.stockRefreshing) return;
+        this.stockRefreshing = true;
         try {
-          const response = await fetch(`${apiBase}/api/public-config`, { signal: AbortSignal.timeout(3500) });
+          const response = await api.request("/api/public-config");
           if (!response.ok) return;
           const data = await response.json();
           this.productPrice = Number(data.product_price) || this.productPrice;
           this.deliveryPrice = Number(data.delivery_price) || this.deliveryPrice;
           this.remaining = Number.isFinite(Number(data.remaining)) ? Number(data.remaining) : this.remaining;
         } catch (_) {
-          // The static preview remains usable while the protected backend is not deployed.
+          // A temporary stock-read failure must not blank the product page.
+        } finally {
+          this.stockRefreshing = false;
         }
       },
 
@@ -125,11 +140,11 @@
       async notifyPaymentReturn() {
         if (isDemo || !/^KIVAI-[A-Z0-9-]{8,}$/i.test(this.orderNumber)) return;
         try {
-          await fetch(`${apiBase}/api/orders/${encodeURIComponent(this.orderNumber)}/payment-returned`, {
+          await api.request(`/api/orders/${encodeURIComponent(this.orderNumber)}/payment-returned`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: "{}",
-            signal: AbortSignal.timeout(6000)
+            timeoutMs: 6000
           });
         } catch (_) {
           // Manual reconciliation in the admin panel remains the source of truth.
@@ -192,8 +207,9 @@
 
         this.submitting = true;
         try {
-          const response = await fetch(`${apiBase}/api/orders`, {
+          const response = await api.request("/api/orders", {
             method: "POST",
+            timeoutMs: 45_000,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               customer: {
@@ -211,7 +227,7 @@
           if (response.status === 409 && data.sold_out) this.remaining = 0;
           if (!response.ok) throw new Error(data.message || "Не удалось создать заказ. Попробуйте ещё раз.");
           if (!data.payment_url) throw new Error("Платёжная ссылка пока не получена.");
-          window.localStorage.setItem(pendingOrderKey, data.order_number);
+          try { window.localStorage.setItem(pendingOrderKey, data.order_number); } catch (_) {}
           window.location.assign(data.payment_url);
         } catch (error) {
           this.submitError = error.message || "Не удалось связаться с сервером.";
@@ -237,6 +253,8 @@
       },
 
       async searchPoints() {
+        pointRequestController?.abort();
+        pointRequestController = new AbortController();
         const version = ++this.pointSearchVersion;
         const term = String(this.pointQuery || "").trim();
         if (term.length < 2) { this.pickupPoints = []; this.pointsLoading = false; return; }
@@ -253,8 +271,8 @@
         }
 
         try {
-          const response = await fetch(`${apiBase}/api/pickup-points?q=${encodeURIComponent(term)}`, {
-            signal: AbortSignal.timeout(25_000)
+          const response = await api.request(`/api/pickup-points?q=${encodeURIComponent(term)}`, {
+            signal: pointRequestController.signal
           });
           const data = await response.json().catch(() => ({}));
           if (version !== this.pointSearchVersion) return;
@@ -273,6 +291,7 @@
       },
 
       queuePointSearch() {
+        pointRequestController?.abort();
         ++this.pointSearchVersion;
         window.clearTimeout(this.pointSearchTimer);
         this.pickupPoints = [];
@@ -293,4 +312,5 @@
       }
     }
   }).mount("#app");
+  document.getElementById("startup-status").hidden = true;
 })();
