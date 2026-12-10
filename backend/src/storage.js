@@ -397,6 +397,24 @@ export function findPickupPoint(id) {
   return pickupPoints.find(point => String(point.id) === pointId) || null;
 }
 
+// Only public Ozon locations leave the service through this export. The S3
+// bucket, credentials, orders and stock ledger are never exposed here.
+export function getPublicPickupCatalog() {
+  return {
+    version: 1,
+    source: "ozon-delivery-api",
+    updated_at: pickupPointsUpdatedAt ? new Date(pickupPointsUpdatedAt).toISOString() : null,
+    points: pickupPoints.map(point => ({
+      id: String(point.id),
+      address: point.address,
+      city: point.city || "",
+      lat: point.lat,
+      lng: point.lng,
+      type: point.type || "pvz"
+    }))
+  };
+}
+
 export function searchPickupPoints(query, limit = 10) {
   const normalized = String(query || "").trim().toLocaleLowerCase("ru-RU").replace(/ё/g, "е").replace(/[,.;]/g, " ");
   if (normalized.length < 2) return [];

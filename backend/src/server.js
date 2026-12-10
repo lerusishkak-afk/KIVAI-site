@@ -17,6 +17,7 @@ import {
   createOrderRecord,
   findPickupPoint,
   getOrder,
+  getPublicPickupCatalog,
   initializeStorage,
   listOrders,
   markOrderAwaitingReview,
@@ -100,6 +101,17 @@ app.get("/api/pickup-points", async (request, response, next) => {
   } catch (error) {
     next(error);
   }
+});
+
+// Used to publish the same official locations as static files on the website.
+// Buyers will not need to reach this API to search those files.
+app.get("/api/pickup-catalog", (_request, response) => {
+  const catalog = getPublicPickupCatalog();
+  if (!catalog.updated_at || !catalog.points.length) {
+    return response.status(503).json({ message: "Справочник Ozon ещё не загружен." });
+  }
+  response.set("Cache-Control", "public, max-age=300");
+  response.json(catalog);
 });
 
 app.post("/api/orders", rateLimit({ windowMs: 10 * 60_000, limit: 12 }), async (request, response, next) => {
