@@ -10,6 +10,13 @@ const window = { location: { href: "https://kivaiprod.ru/calendar/request-test/"
 vm.runInNewContext(source, { window, URL, TextDecoder, AbortController, setTimeout, clearTimeout });
 const catalog = window.KivaiCatalog;
 
+test("Russian phone entry and full-number paste do not duplicate the country prefix", () => {
+  for (const [input, expected] of [["", ""], ["9", "+79"], ["89991234567", "+79991234567"],
+    ["+7 (999) 123-45-67", "+79991234567"], ["+7+70000000000", "+70000000000"], ["+70000000000", "+70000000000"]]) {
+    assert.equal(catalog.phoneValue(input), expected);
+  }
+});
+
 test("point search matches city, street prefixes, hyphens and ё, with at most ten real rows", () => {
   const rows = Array.from({ length: 20 }, (_, i) => ({ id: String(i+1), address: `Санкт-Петербург, Зелёная улица, ${i+1}`, search: catalog.normalize(`Санкт-Петербург, Зелёная улица, ${i+1}`) }));
   assert.equal(catalog.search(rows, "СПб, зеленая").length, 10);

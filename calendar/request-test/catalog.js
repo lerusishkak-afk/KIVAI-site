@@ -68,5 +68,13 @@
       order_number:orderNumber, catalog_updated_at:updatedAt })) url.searchParams.set(key, value);
     return url.href;
   }
-  window.KivaiCatalog = Object.freeze({ normalize, search, load, formUrl });
+  function phoneValue(value) {
+    let raw = String(value || "");
+    if (raw.lastIndexOf("+") > 0) raw = raw.slice(raw.lastIndexOf("+"));
+    let digits = raw.replace(/\D/g, "");
+    if (digits.startsWith("8")) digits = "7" + digits.slice(1);
+    if (digits && !digits.startsWith("7")) digits = "7" + digits;
+    return digits ? "+" + digits.slice(0, 11) : "";
+  }
+  window.KivaiCatalog = Object.freeze({ normalize, search, load, formUrl, phoneValue });
 })();

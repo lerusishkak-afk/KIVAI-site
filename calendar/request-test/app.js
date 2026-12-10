@@ -32,13 +32,12 @@
   }
   $("retry").addEventListener("click",load);
   $("point-query").addEventListener("input",search);
-  $("phone").addEventListener("focus",()=>{if(!$("phone").value)$("phone").value="+7";});
   $("phone").addEventListener("input",()=>{
-    let digits=$("phone").value.replace(/\D/g,"");
-    if(digits[0]==="8")digits="7"+digits.slice(1);
-    if(digits&&digits[0]!=="7")digits="7"+digits;
-    digits=digits.slice(0,11);
-    $("phone").value=digits?"+"+digits:"";
+    $("phone").value=window.KivaiCatalog.phoneValue($("phone").value);
+  });
+  $("phone").addEventListener("paste",event=>{
+    const text=event.clipboardData?.getData("text")||"";
+    if(text.replace(/\D/g,"").length>=10){event.preventDefault();$("phone").value=window.KivaiCatalog.phoneValue(text);}
   });
   $("request-form").addEventListener("submit",event=>{
     event.preventDefault();
