@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>KIVAI — проверка подключения</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#fffaf0;color:#571820;font:17px/1.5 system-ui,sans-serif}main{max-width:680px;margin:auto;padding:28px 20px 60px}a{color:inherit}h1{font:38px/1.1 Georgia,serif;margin:26px 0 16px}h2{font-size:20px;margin:0 0 12px}.note{color:#765d5d}.card{margin-top:24px;padding:22px;border:1px solid #d6c6bf;background:#fffdf7}button,input{font:inherit;width:100%;padding:15px;border:1px solid #bba8a3;border-radius:0}input{background:white;color:#571820}button{margin-top:14px;background:#571820;color:white;cursor:pointer}button:disabled{opacity:.55;cursor:wait}label{display:block;margin-bottom:8px}#stock{font:42px Georgia,serif;margin:12px 0}.status{margin:12px 0 0;font-size:15px}.status[data-state=ok]{color:#2c6548}.status[data-state=error]{color:#a22636}ul{list-style:none;padding:0;margin:18px 0 0}li{padding:15px 0;border-top:1px solid #e0d5cf}small{display:block;color:#765d5d;margin-top:5px}
+  </style>
+</head>
+<body>
+  <main>
+    <a href="../">KIVAI · календарь</a>
+    <h1>Проверка нового подключения</h1>
+    <p class="note">Откройте страницу с выключенным VPN. Здесь проверяются настоящий остаток и пункты выдачи на новом сервере.</p>
+    <section class="card" aria-labelledby="stock-title">
+      <h2 id="stock-title">Остаток календарей</h2>
+      <p id="stock">—</p>
+      <p id="stock-status" class="status" role="status">Проверяем…</p>
+    </section>
+    <section class="card" aria-labelledby="points-title">
+      <h2 id="points-title">Пункты Ozon</h2>
+      <form id="search-form">
+        <label for="point-query">Город, улица или адрес</label>
+        <input id="point-query" type="search" value="Москва" minlength="2" required autocomplete="off">
+        <button id="search-button" type="submit">Найти пункты</button>
+      </form>
+      <p id="points-status" class="status" role="status">Проверяем…</p>
+      <ul id="point-list" aria-label="Найденные пункты"></ul>
+    </section>
+    <button id="retry-button" type="button">Повторить проверку</button>
+    <p class="note">Эта страница не оформляет заказ и не принимает оплату.</p>
+  </main>
+  <script src="../network.js?v=availability-3"></script>
+  <script src="./check.js?v=msk-test-1"></script>
+</body>
+</html>
