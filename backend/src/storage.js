@@ -185,6 +185,81 @@ async function withStockLock(callback) {
   }
 }
 
+
+// One-off recovery of the 2026-12-31 shipment batch cancelled by the merchant.
+// Only pair digests are kept in source. No customer information or raw order IDs.
+const cancelledPairDigests = new Set([
+  "05a15e94a868b5a2fe30223419aa26977c2f2386df5b003116b432fa7ce89d87",
+  "2115e3e452e881bce8a9e2e42f5d1ba58a76feeee9131baff9ca092d9b9a14de",
+  "21dae84d42bbe81092a5d5e01db28ac4781fa800c11890305f742b071480193b",
+  "24be1ce64ff22fa3720a909bc4c993299dca371dbfade54acc088d6edb0510f7",
+  "3dc090f47daab5a37b5ec07602529281ef9d346a93306608c507a860d75a94a5",
+  "3e385c0d39143eea5e1f929ea94e3dded079a09860858ffbedf849b5e4c30af8",
+  "45b15b3b7d05b6bea96579dd5610d608f5e8c5be08cc4044ba3cc2c3e75bd64a",
+  "4b8a3046cd49c6c34903f3b7386a0c85c2bfabca3291fce1fd26cbdd77ae7606",
+  "4ca8114d5c1c42c97a73615eba419d39e8eae1467ba945ae3722f86d18d8c15c",
+  "50571af8d8bfc3d89b36aecf007afc05ec8dcfbfe6b62d732d363f288a395fa0",
+  "516c3b6ce8f0140d6b355fc2ba23e5f4d42a20948c9c405192bacc492d7f2ced",
+  "54b3cc90cc7dea785c18763a3f70456d523af659a3efb9f609fe968ff2afe742",
+  "5e233ad31eccd8c0e427b14d4559544e9fe0d445a723672906133d4cad43ad48",
+  "695cd604e0f03f043e700a30ee57b84f18f3d1c3e9499bdc6af97f95109a6ad9",
+  "756f3e755ef97a2f0d481fa910b256cb4578ee9d75b1eeb77cae7c13dcb8bda6",
+  "7b05a905ebeb23f40fc185d64a6c7480e805754c9c135a057b0993bba7425a50",
+  "7fd28c5f75cf63cfe9e6af86a6164432508019f717943cc07f8f715266ae1b30",
+  "8d10fb88dd79da8e8065db32b1c0a226fa68c83cace764561b88060b5974eb58",
+  "8eff2dd0fb016c299936eae8e71c6281c53f5c5d928b25edc6424e115163c34c",
+  "9899ac2df501deaa434ba31f47c8f759b43e493bf462ebb7d60a0ba68a7d2030",
+  "a44d548b43fec956069e80f640f174effda1d009712106b97b6f8171ac384026",
+  "af620b448e7c694ae05e47f4b9b0ca7d137c3e210778aacc2fef4abc7c9d8bd2",
+  "b30f273426d40deba5b2c66bc571d36ebd9f1b25d6845690ea0dbd5bf3421804",
+  "bc73e317231f2c9e6a75697b446d6a05419da0738d8df929fbb10e92dba84b53",
+  "d9b6a5d28cb5a98ebc169bea8d6daa91f229fa060a1c37fd14dd1d0f68ad8d22",
+  "ed2908297019c756236d8f743f6024cc0a033b003c833558b5c7bd2e268aa235",
+  "f7b5903a59c482cfe9ed6f5392f0fff44064ba0b8b5661b6180916fb15ffa212"
+]);
+function stageCancelledCalendar(order, now) {
+  if (!order || order.status !== "delivery_created" || !order.paidAt ||
+      order.quantity !== 1 || !order.ozonOrderNumber || order.reissue ||
+      now >= Date.parse("2026-12-31T17:00:00+03:00")) return null;
+  const digest = crypto.createHash("sha256")
+    .update(order.number + "|" + order.ozonOrderNumber).digest("hex");
+  if (!cancelledPairDigests.has(digest)) return null;
+  const at = new Date(now).toISOString();
+  return {
+    ...order,
+    cancelledDeliveries: [...(order.cancelledDeliveries || []), {
+      orderNumber: order.ozonOrderNumber, postings: order.ozonPostings,
+      plannedAt: order.shippingPlannedAt, recordedAt: at,
+      reason: "Merchant cancelled in Ozon before parcel size correction"
+    }],
+    ozonOrderNumber: null, ozonPostings: [], shippingPlannedAt: null,
+    status: "paid", updatedAt: at,
+    reissue: {
+      key: crypto.randomUUID(), externalId: order.number + "-R1",
+      parcel: {lengthMm:280, widthMm:170, heightMm:20, weightG:272}
+    }
+  };
+}
+
+async function restoreCancelledCalendars() {
+  if (Date.now() >= Date.parse("2026-12-31T17:00:00+03:00")) return;
+  const orders = await listOrders();
+  for (const item of orders) {
+    if (!stageCancelledCalendar(item, Date.now())) continue;
+    await withStockLock(async () => {
+      const key = ORDER_PREFIX + item.number + ".json";
+      const current = await getJson(key, null);
+      const next = stageCancelledCalendar(current, Date.now());
+      if (!next) return;
+      const state = await readState();
+      if (state.orders[item.number]?.status !== "delivery_created") return;
+      await putJson(key, next);
+      state.orders[item.number] = stateSummary(next, key);
+      await writeState(state);
+    });
+  }
+}
+
 export async function initializeStorage() {
   if (!client) return;
   await client.send(new HeadBucketCommand({ Bucket: config.storage.bucket }));
@@ -193,6 +268,7 @@ export async function initializeStorage() {
   } catch (error) {
     if (!isPreconditionFailed(error)) throw error;
   }
+  await restoreCancelledCalendars();
   pickupPoints = await getJson(POINTS_KEY, []);
   if (!Array.isArray(pickupPoints)) pickupPoints = [];
 }
