@@ -317,6 +317,7 @@ export function validateShipmentCutoff(value, now = Date.now()) {
 }
 
 function orderPosting(order, cutoffAt) {
+  const parcel = order.reissue?.parcel ?? config.parcel;
   const shipmentMethodId = Number(order.pickupPoint?.shipmentMethodIds?.[0]);
   if (!Number.isFinite(shipmentMethodId)) throw new Error("Ozon shipment method is missing for pickup point");
   return {
@@ -324,10 +325,10 @@ function orderPosting(order, cutoffAt) {
     ...(cutoffAt ? { cutoff_at: cutoffAt } : {}),
     shipment_method_id: shipmentMethodId,
     dimensions: {
-      length_mm: config.parcel.lengthMm,
-      width_mm: config.parcel.widthMm,
-      height_mm: config.parcel.heightMm,
-      weight_g: config.parcel.weightG
+      length_mm: parcel.lengthMm,
+      width_mm: parcel.widthMm,
+      height_mm: parcel.heightMm,
+      weight_g: parcel.weightG
     },
     declared_value: {
       amount: String(order.productAmount),
@@ -359,18 +360,18 @@ export async function createOzonOrder(order, plannedCutoff) {
   validateShipmentCutoff(cutoffAt);
   const payload = await callOzon("/v1/order/create", {
     delivery: { delivery_point: { delivery_point_id: Number(order.pickupPoint.id) } },
-    order_external_id: order.number,
+    order_external_id: order.reissue?.externalId ?? order.number,
     postings: [{
       ...posting,
       cutoff_at: cutoffAt,
-      posting_external_id: order.number,
+      posting_external_id: order.reissue?.externalId ?? order.number,
       description: "Настольный календарь StormBorn 2027"
     }],
     recipient: {
       full_name: order.customerName,
       phone_number: normalizeOzonPhone(order.customerPhone)
     }
-  }, { "Idempotency-Key": order.id });
+  }, { "Idempotency-Key": order.reissue?.key ?? order.id });
 
   if (!payload.order_number || !Array.isArray(payload.postings) || !payload.postings.length) {
     throw new Error("Ozon order creation returned an unexpected response");
